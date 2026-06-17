@@ -47,3 +47,6 @@ research/steps/*/input/*
 !research/steps/*/input/.gitkeep
 research/steps/*/output/*
 !research/steps/*/output/.gitkeep
+
+# local
+data.local/
