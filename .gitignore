@@ -1,0 +1,49 @@
+# Environment
+.env
+.env.local
+venv/
+env/
+.venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.ruff_cache/
+
+# IDE
+.vscode/
+.cursor/
+.codex/
+.claude/
+.idea/
+*.swp
+*.swo
+*~
+
+# Testing (template repo — add tests locally, do not commit)
+tests/
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+
+# Local config overrides
+src/config/local.yaml
+
+# Data (optional - uncomment if needed)
+# data/
+# *.db
+# *.sqlite
+
+# Logs
+*.log
+logs/
+
+# Step input/output dirs are tracked (.gitkeep); generated contents are ignored
+research/steps/*/input/*
+!research/steps/*/input/.gitkeep
+research/steps/*/output/*
+!research/steps/*/output/.gitkeep
