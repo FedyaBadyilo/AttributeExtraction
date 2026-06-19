@@ -56,7 +56,7 @@ def get_langfuse_handler():
     return create_langfuse_handler(
         enabled=bool(config.get("LANGFUSE_ENABLE", False)),
         url=config.get("LANGFUSE_BASE_URL"),
-        public=config.get("LANGFUSE_PUBLIC"),
-        secret=config.get("LANGFUSE_SECRET"),
+        public=config.get("LANGFUSE_PUBLIC_KEY"),
+        secret=config.get("LANGFUSE_SECRET_KEY"),
         debug=config.get("LANGFUSE_DEBUG", False),
     )
