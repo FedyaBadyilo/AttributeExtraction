@@ -32,3 +32,9 @@ ATTRIBUTE_GROUPING:
   llm_model_key: grouping_llm
   embedder_model_key: base_embedder
   max_concurrent_requests: 5
+
+OCR:
+  # Enable GPU for dedoc's PyTorch (column/orientation) and XGBoost (structure classifiers).
+  # Requires a visible CUDA device (torch.cuda.is_available()) and nvidia-smi for XGBoost.
+  # Falls back to CPU when false.
+  on_gpu: true
