@@ -1,0 +1,49 @@
+from __future__ import annotations
+
+from enum import Enum
+
+from pydantic import BaseModel, Field, field_validator
+
+
+class AttrType(str, Enum):
+    STRING = "string"
+    NUMBER = "number"
+    RANGE = "range"
+    MULTISET = "list[str]"
+
+
+_NCI_TYPE_MAP: dict[str, AttrType] = {
+    "Строка": AttrType.STRING,
+    "Вещественное число": AttrType.NUMBER,
+    "Целое число": AttrType.NUMBER,
+    "Диапазон": AttrType.RANGE,
+    "Список": AttrType.STRING,
+    "Набор значений": AttrType.MULTISET,
+}
+
+
+class ClassAttribute(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    attr_id: str
+    attr_name: str = Field(min_length=1)
+    descr: str | None = None
+    attr_type: AttrType
+    for_extraction: bool
+
+    @field_validator("attr_type", mode="before")
+    @classmethod
+    def _map_nci_type(cls, v: object) -> AttrType:
+        if isinstance(v, AttrType):
+            return v
+        if not isinstance(v, str) or v not in _NCI_TYPE_MAP:
+            raise ValueError(f"Unknown attribute type: {v!r}")
+        return _NCI_TYPE_MAP[v]
+
+
+class AttributeGroup(BaseModel):
+    attr_ids: list[str] = Field(min_length=1)
+
+
+class AttributeGroups(BaseModel):
+    groups: list[AttributeGroup]
