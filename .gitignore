@@ -25,7 +25,6 @@ __pycache__/
 *~
 
 # Testing (template repo — add tests locally, do not commit)
-tests/
 .pytest_cache/
 .coverage
 htmlcov/
