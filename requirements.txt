@@ -1,4 +1,5 @@
 langchain==1.2.13
+langchain-text-splitters==1.1.2
 langchain-openai==1.1.11
 httpx==0.28.1
 langfuse==4.0.6

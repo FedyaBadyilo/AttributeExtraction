@@ -1,0 +1,48 @@
+# Шаг: chunking
+
+## Назначение
+
+Детерминированное разбиение `FormattedDocument` (выход шага `markdown_formatting`) на чанки для retrieval и downstream-шагов.
+
+Структурный текст и таблицы эмитятся отдельно: один structure-чанк на накопленный фрагмент тела и отдельный table-чанк на каждую таблицу. Длинные чанки делятся по лимиту токенов embedder API.
+
+## Что делает
+
+| Уровень | Поля |
+|---|---|
+| `ChunkedDocument` (корень, per PDF) | `eos_id`, `pdf_filename`, `chunks` |
+| structure chunk | `header_path`, `page_numbers`, `table_uids`, `file_name` |
+| table chunk | `table_uid`, `header_path`, `file_name` |
+
+`file_priority` и прочие поля манифеста в артефакт не входят — join по `eos_id` + `pdf_filename` на шаге vectorizing.
+
+## Входные данные
+
+- `research/steps/markdown_formatting/output/{pdf_stem}.json` — `FormattedDocument`.
+- Список документов — `research/datasets/processed/examples_manifest.json`.
+
+## Выходные данные
+
+`research/steps/chunking/output/{pdf_stem}.json` — `ChunkedDocument.model_dump()` (один JSON на PDF).
+
+## Конфигурация
+
+Секция `CHUNKING` в `config.yaml`:
+
+- `max_chunk_tokens` — верхний лимит токенов на чанк (split при превышении);
+- `min_chunk_tokens` — минимальный размер буфера перед emit на body (`0` = emit сразу);
+- `embedder_model_key` — ключ в `EMBEDDINGS` для `/tokenize`.
+
+## Запуск
+
+```bash
+python -m research.steps.chunking.run
+```
+
+Требует предварительно выполненный шаг `markdown_formatting`.
+
+## Тесты
+
+```bash
+pytest research/steps/chunking/tests
+```

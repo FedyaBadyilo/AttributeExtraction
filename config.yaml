@@ -38,3 +38,8 @@ OCR:
   # Requires a visible CUDA device (torch.cuda.is_available()) and nvidia-smi for XGBoost.
   # Falls back to CPU when false.
   on_gpu: true
+
+CHUNKING:
+  max_chunk_tokens: 512
+  min_chunk_tokens: 128
+  embedder_model_key: base_embedder

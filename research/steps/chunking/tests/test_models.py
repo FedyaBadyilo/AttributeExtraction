@@ -1,0 +1,47 @@
+from research.steps.chunking.domain.build import strip_header_line_to_clean_title
+from research.steps.chunking.domain.models import (
+    Chunk,
+    ChunkedDocument,
+    StructureChunkMetadata,
+    TableChunkMetadata,
+)
+
+
+def test_chunk_accepts_text_alias() -> None:
+    chunk = Chunk.model_validate(
+        {
+            "chunk_index": 0,
+            "text": "body",
+            "metadata": {"chunk_type": "structure"},
+        }
+    )
+    assert chunk.content == "body"
+
+
+def test_chunked_document_roundtrip() -> None:
+    doc = ChunkedDocument(
+        eos_id=2203009,
+        pdf_filename="example.pdf",
+        chunks=[
+            Chunk(
+                chunk_index=0,
+                content="section",
+                metadata=StructureChunkMetadata(header_path=["Раздел 1"]),
+            ),
+            Chunk(
+                chunk_index=1,
+                content="| a | b |\n| --- | --- |\n| 1 | 2 |",
+                metadata=TableChunkMetadata(table_uid="t1"),
+            ),
+        ]
+    )
+    restored = ChunkedDocument.model_validate(doc.model_dump())
+    assert restored.eos_id == 2203009
+    assert restored.pdf_filename == "example.pdf"
+    assert len(restored.chunks) == 2
+    assert restored.chunks[1].metadata.chunk_type == "table"
+
+
+def test_strip_header_line_to_clean_title() -> None:
+    line = "# **1. Введение**"
+    assert strip_header_line_to_clean_title(line) == "1. Введение"
