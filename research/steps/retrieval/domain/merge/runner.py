@@ -8,28 +8,28 @@ from typing import Any
 from infra.qdrant import get_qdrant_client
 from qdrant_client import QdrantClient
 
-from research.steps.vector_search.domain.merge.context_merge import (
+from research.steps.retrieval.domain.merge.context_merge import (
     compute_merged_chunk_id,
     get_structure_only_merged_chunks,
 )
-from research.steps.vector_search.domain.models import AttributeRetrievalResult, MergedChunk
+from research.steps.retrieval.domain.models import AttributeSearchResult, MergedChunk
 
 _RE_ATTACH_PLACEHOLDER = re.compile(r"<attachment [^>]+>")
 
 
 def merge_context_chunks(
-    retrieval_rows: list[AttributeRetrievalResult],
+    search_rows: list[AttributeSearchResult],
     collection_name: str,
     config: dict[str, Any],
     *,
     qdrant: QdrantClient | None = None,
 ) -> list[list[MergedChunk]]:
-    """Return one merged-chunk list per retrieval row (same order)."""
+    """Return one merged-chunk list per search row (same order)."""
     qdrant = qdrant or get_qdrant_client(config)
     global_blocks: dict[str, MergedChunk] = {}
     out: list[list[MergedChunk]] = []
 
-    for row in retrieval_rows:
+    for row in search_rows:
         if not row.chunks:
             out.append([])
             continue

@@ -1,4 +1,4 @@
-"""Data models for vector_search: hybrid hits and merged context blocks."""
+"""Data models for retrieval step: hybrid hits and merged context blocks."""
 
 from pydantic import BaseModel, Field
 
@@ -20,7 +20,7 @@ class ChunkHit(BaseModel):
     payload: ChunkPayload = Field(description="Point payload")
 
 
-class AttributeRetrievalResult(BaseModel):
+class AttributeSearchResult(BaseModel):
     """One attribute after hybrid search, before merge."""
 
     attribute_id: str = Field(description="Attribute id")
@@ -37,13 +37,13 @@ class MergedChunk(BaseModel):
     header_path: list[str] = Field(default_factory=list)
 
 
-class VectorSearchResult(BaseModel):
+class RetrievalResult(BaseModel):
     """One attribute: hybrid hits plus merged blocks."""
 
     attribute_id: str = Field(description="Attribute id")
     chunks: list[ChunkHit] = Field(
         default_factory=list,
-        description="Hybrid hits in retrieval score order",
+        description="Hybrid hits in search score order",
     )
     merged_chunks: list[MergedChunk] = Field(
         default_factory=list,

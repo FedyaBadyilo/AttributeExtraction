@@ -1,4 +1,4 @@
-"""Hybrid Qdrant retrieval: dense + client-side BM25 via RRF."""
+"""Hybrid Qdrant search: dense + client-side BM25 via RRF."""
 
 from __future__ import annotations
 
@@ -11,24 +11,24 @@ from qdrant_client import QdrantClient
 from qdrant_client.http import models as qdrant_models
 
 from research.steps.attribute_grouping.domain.models import ClassAttribute
-from research.steps.vector_search.domain.models import (
-    AttributeRetrievalResult,
+from research.steps.retrieval.domain.models import (
+    AttributeSearchResult,
     ChunkHit,
     ChunkPayload,
 )
-from research.steps.vector_search.domain.query import build_attribute_retrieval_query
+from research.steps.retrieval.domain.query import build_search_query
 from research.steps.vectorizing.domain.points import DENSE_VECTOR_NAME, SPARSE_VECTOR_NAME
 from research.steps.vectorizing.domain.sparse_embed import embed_sparse_queries
 
 logger = logging.getLogger(__name__)
 
 
-def _vector_search_cfg(config: dict[str, Any]) -> dict[str, Any]:
-    return config["VECTOR_SEARCH"]
+def _retrieval_cfg(config: dict[str, Any]) -> dict[str, Any]:
+    return config["RETRIEVAL"]
 
 
 def _embed_dense_query(text: str, config: dict[str, Any]) -> list[float]:
-    embedder_key: str = _vector_search_cfg(config)["embedder_model_key"]
+    embedder_key: str = _retrieval_cfg(config)["embedder_model_key"]
     embedder = get_openai_embeddings(embedder_key, config)
     return embedder.embed_query(text)
 
@@ -36,7 +36,6 @@ def _embed_dense_query(text: str, config: dict[str, Any]) -> list[float]:
 def _hybrid_search(
     qdrant: QdrantClient,
     collection_name: str,
-    query: str,
     *,
     limit: int,
     prefetch_limit_dense: int,
@@ -83,7 +82,7 @@ def _hybrid_search(
     return hits[:limit]
 
 
-def retrieve(
+def search_attributes(
     attrs_by_id: dict[str, ClassAttribute],
     collection_name: str,
     config: dict[str, Any],
@@ -92,9 +91,9 @@ def retrieve(
     prefetch_limit_dense: int | None = None,
     prefetch_limit_bm25: int | None = None,
     qdrant: QdrantClient | None = None,
-) -> list[AttributeRetrievalResult]:
+) -> list[AttributeSearchResult]:
     """Hybrid vector search per attribute (dense + BM25 via Qdrant RRF)."""
-    step_cfg = _vector_search_cfg(config)
+    step_cfg = _retrieval_cfg(config)
     result_limit = limit if limit is not None else int(step_cfg["limit"])
     pf_dense = (
         prefetch_limit_dense
@@ -108,12 +107,12 @@ def retrieve(
     )
 
     qdrant = qdrant or get_qdrant_client(config)
-    results: list[AttributeRetrievalResult] = []
+    results: list[AttributeSearchResult] = []
 
     for attribute_id, attr in attrs_by_id.items():
-        query_text = build_attribute_retrieval_query(attr)
+        query_text = build_search_query(attr)
         if not query_text:
-            results.append(AttributeRetrievalResult(attribute_id=attribute_id, chunks=[]))
+            results.append(AttributeSearchResult(attribute_id=attribute_id, chunks=[]))
             continue
 
         dense_vector = _embed_dense_query(query_text, config)
@@ -121,14 +120,13 @@ def retrieve(
         chunk_hits = _hybrid_search(
             qdrant,
             collection_name,
-            query_text,
             limit=result_limit,
             prefetch_limit_dense=pf_dense,
             prefetch_limit_bm25=pf_bm25,
             dense_vector=dense_vector,
             sparse_vector=sparse_vector,
         )
-        results.append(AttributeRetrievalResult(attribute_id=attribute_id, chunks=chunk_hits))
+        results.append(AttributeSearchResult(attribute_id=attribute_id, chunks=chunk_hits))
         logger.info("Attribute %s: %d chunks", attribute_id, len(chunk_hits))
 
     return results

@@ -1,7 +1,7 @@
 """Entrypoint: hybrid search per eos_id collection.
 
 Usage:
-    python -m research.steps.vector_search.run
+    python -m research.steps.retrieval.run
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from infra.config import get_config_and_env
 from infra.config.loader import config_logger
 from research.datasets.access import load_class_attribute_sets, load_examples_manifest
 from research.steps.attribute_grouping.domain.models import ClassAttribute
-from research.steps.vector_search.domain import run_search_and_merge
+from research.steps.retrieval.domain import run_retrieval
 
 logger = logging.getLogger(__name__)
 
@@ -63,18 +63,18 @@ def main() -> None:
             len(attrs_by_id),
             collection_name,
         )
-        _, vector_results = run_search_and_merge(
+        _, results = run_retrieval(
             attrs_by_id,
             collection_name,
             config,
         )
-        out_path = OUTPUT_DIR / f"{eos_id}_vector_search.json"
-        payload = [result.model_dump(mode="json") for result in vector_results]
+        out_path = OUTPUT_DIR / f"{eos_id}_retrieval.json"
+        payload = [result.model_dump(mode="json") for result in results]
         out_path.write_text(
             json.dumps(payload, ensure_ascii=False, indent=2),
             encoding="utf-8",
         )
-        logger.info("Saved %d attribute results -> %s", len(vector_results), out_path)
+        logger.info("Saved %d attribute results -> %s", len(results), out_path)
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-# Шаг: vector_search
+# Шаг: retrieval
 
 ## Назначение
 
@@ -14,16 +14,16 @@
 
 ## Выходные данные
 
-- `research/steps/vector_search/output/{eos_id}_vector_search.json` — список `VectorSearchResult` (hits + `merged_chunks`).
+- `research/steps/retrieval/output/{eos_id}_retrieval.json` — список `RetrievalResult` (hits + `merged_chunks`).
 
 ## `domain/`
 
 | Модуль | Назначение |
 |---|---|
-| `runner.py` | `run_search_and_merge` |
-| `query.py` | `build_attribute_retrieval_query` |
-| `models.py` | `ChunkHit`, `VectorSearchResult`, `MergedChunk` |
-| `retrieval/runner.py` | hybrid Qdrant search |
+| `runner.py` | `run_retrieval` |
+| `query.py` | `build_search_query` |
+| `models.py` | `ChunkHit`, `RetrievalResult`, `MergedChunk` |
+| `search/runner.py` | hybrid Qdrant search (`search_attributes`) |
 | `merge/context_merge.py` | structure+table merge через Qdrant scroll |
 | `merge/runner.py` | `merge_context_chunks` |
 
@@ -33,7 +33,7 @@ BM25-запрос — `embed_sparse_queries` из `vectorizing` (симметр�
 
 Top-level: `QDRANT_URL`, `QDRANT_TIMEOUT`, `QDRANT_COLLECTION_TEMPLATE`.
 
-Секция `VECTOR_SEARCH`:
+Секция `RETRIEVAL`:
 
 - `embedder_model_key` — ключ в `EMBEDDINGS`
 - `prefetch_limit_dense`, `prefetch_limit_bm25` — prefetch для RRF
@@ -42,7 +42,7 @@ Top-level: `QDRANT_URL`, `QDRANT_TIMEOUT`, `QDRANT_COLLECTION_TEMPLATE`.
 ## Запуск
 
 ```bash
-python -m research.steps.vector_search.run
+python -m research.steps.retrieval.run
 ```
 
 Требует выполненный шаг `vectorizing`, доступный Qdrant / embedder API и `fastembed`.
@@ -50,5 +50,5 @@ python -m research.steps.vector_search.run
 ## Тесты
 
 ```bash
-pytest research/steps/vector_search/tests
+pytest research/steps/retrieval/tests
 ```

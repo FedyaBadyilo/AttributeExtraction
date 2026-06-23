@@ -1,4 +1,4 @@
-from research.steps.vector_search.domain.merge.context_merge import compute_merged_chunk_id
+from research.steps.retrieval.domain.merge.context_merge import compute_merged_chunk_id
 
 
 def test_compute_merged_chunk_id_is_order_invariant() -> None:

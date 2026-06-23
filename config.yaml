@@ -52,7 +52,7 @@ QDRANT_PREFER_GRPC: true
 VECTORIZING:
   embedder_model_key: base_embedder
 
-VECTOR_SEARCH:
+RETRIEVAL:
   embedder_model_key: base_embedder
   prefetch_limit_dense: 20
   prefetch_limit_bm25: 20

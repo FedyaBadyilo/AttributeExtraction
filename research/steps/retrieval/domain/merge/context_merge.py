@@ -14,7 +14,7 @@ from research.steps.chunking.domain.models import ChunkMetadataBase
 from research.steps.markdown_formatting.domain.structure.annotations.processors.table.processor import (
     TABLE_PLACEHOLDER_TEMPLATE,
 )
-from research.steps.vector_search.domain.models import ChunkHit, ChunkPayload
+from research.steps.retrieval.domain.models import ChunkHit, ChunkPayload
 
 logger = logging.getLogger(__name__)
 
