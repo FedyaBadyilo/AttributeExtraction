@@ -2,6 +2,7 @@ from __future__ import annotations
 
 _NUMERIC_TYPES = frozenset({"Вещественное число", "Диапазон", "Целое число"})
 _ENUM_TYPES = frozenset({"Список", "Набор значений"})
+_BOOL_VALUES = frozenset({"Да", "Нет"})
 
 
 class AttrDetailsEnrichmentError(ValueError):
@@ -60,4 +61,6 @@ def apply_attr_details(
 
     enriched["units"] = units
     enriched["allowed_values"] = allowed_values
+    if allowed_values is not None and frozenset(allowed_values) == _BOOL_VALUES:
+        enriched["attr_type"] = "bool"
     return enriched

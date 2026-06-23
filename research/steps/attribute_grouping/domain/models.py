@@ -11,6 +11,7 @@ class AttrType(str, Enum):
     RANGE = "range"
     ENUM = "enum"
     ENUM_LIST = "enum_list"
+    BOOL = "bool"
 
 
 _NCI_TYPE_MAP: dict[str, AttrType] = {
@@ -39,7 +40,13 @@ class ClassAttribute(BaseModel):
     def _map_nci_type(cls, v: object) -> AttrType:
         if isinstance(v, AttrType):
             return v
-        if not isinstance(v, str) or v not in _NCI_TYPE_MAP:
+        if not isinstance(v, str):
+            raise ValueError(f"Unknown attribute type: {v!r}")
+        try:
+            return AttrType(v)
+        except ValueError:
+            pass
+        if v not in _NCI_TYPE_MAP:
             raise ValueError(f"Unknown attribute type: {v!r}")
         return _NCI_TYPE_MAP[v]
 
