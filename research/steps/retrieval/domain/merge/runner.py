@@ -26,6 +26,11 @@ def merge_context_chunks(
 ) -> list[list[MergedChunk]]:
     """Return one merged-chunk list per search row (same order)."""
     qdrant = qdrant or get_qdrant_client(config)
+    retrieval_cfg = config.get("RETRIEVAL", {})
+    max_table_chars = int(retrieval_cfg.get("max_table_chars", 2000))
+    max_merged_chars_structure = int(retrieval_cfg.get("max_merged_chars_structure", 3000))
+    max_merged_chars_table = int(retrieval_cfg.get("max_merged_chars_table", 8000))
+
     global_blocks: dict[str, MergedChunk] = {}
     out: list[list[MergedChunk]] = []
 
@@ -34,7 +39,14 @@ def merge_context_chunks(
             out.append([])
             continue
 
-        rows = get_structure_only_merged_chunks(row.chunks, qdrant, collection_name)
+        rows = get_structure_only_merged_chunks(
+            row.chunks,
+            qdrant,
+            collection_name,
+            max_table_chars=max_table_chars,
+            max_merged_chars_structure=max_merged_chars_structure,
+            max_merged_chars_table=max_merged_chars_table,
+        )
         ordered_ids: list[str] = []
         seen_ids: set[str] = set()
 
@@ -46,6 +58,7 @@ def merge_context_chunks(
                 display_point_id=merged_row.display_point_id,
                 content=_RE_ATTACH_PLACEHOLDER.sub("", merged_row.merged_text),
                 header_path=merged_row.header_path,
+                section_id=merged_row.section_id,
             )
             if merged_id not in global_blocks:
                 global_blocks[merged_id] = incoming

@@ -14,6 +14,7 @@ def _merged_chunk(merged_chunk_id: str) -> MergedChunk:
         display_point_id=merged_chunk_id,
         content=f"content-{merged_chunk_id}",
         header_path=["H1"],
+        section_id=merged_chunk_id,
     )
 
 

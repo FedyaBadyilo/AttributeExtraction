@@ -35,6 +35,13 @@ class MergedChunk(BaseModel):
     display_point_id: str = Field(description="Primary Qdrant point id for this merged block")
     content: str = Field(description="Merged markdown/text passed to downstream extraction")
     header_path: list[str] = Field(default_factory=list)
+    section_id: str = Field(
+        description=(
+            "Structure chunk point id this block belongs to. "
+            "Same for all blocks built from the same section; "
+            "equals display_point_id for structure hits."
+        )
+    )
 
 
 class RetrievalResult(BaseModel):
