@@ -30,6 +30,8 @@ class ClassAttribute(BaseModel):
     descr: str | None = None
     attr_type: AttrType
     for_extraction: bool
+    units: list[str] | None = None
+    allowed_values: list[str] | None = None
 
     @field_validator("attr_type", mode="before")
     @classmethod
