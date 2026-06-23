@@ -10,3 +10,4 @@ class SourceFile(BaseModel):
     pdf_filename: str
     file_priority: int
     variant_execution_id: str | None
+    class_code: str

@@ -34,7 +34,12 @@ def build_dataset(manifest_path: Path, output_dir: Path) -> None:
 
     ground_truth_rows = nci.fetch_ground_truth(gids)
 
+    examples_enriched = [
+        {**ex, "class_code": mtr_by_gid[ex["gid"]]["class_code"]}
+        for ex in examples
+    ]
+
     output_dir.mkdir(parents=True, exist_ok=True)
-    io.write_examples_manifest(output_dir / "examples_manifest.json", examples)
+    io.write_examples_manifest(output_dir / "examples_manifest.json", examples_enriched)
     io.write_class_attribute_sets(output_dir / "class_attribute_sets.json", class_attribute_sets)
     io.write_ground_truth(output_dir / "ground_truth.jsonl", ground_truth_rows)
