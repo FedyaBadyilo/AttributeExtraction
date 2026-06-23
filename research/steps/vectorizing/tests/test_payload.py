@@ -1,8 +1,8 @@
 from research.steps.chunking.domain.models import Chunk, StructureChunkMetadata
-from research.steps.vectorizing.domain.payload import build_point_payload
+from research.steps.vectorizing.domain.points import point_payload
 
 
-def test_build_point_payload_uses_chunk_metadata_only() -> None:
+def test_point_payload_uses_chunk_metadata_only() -> None:
     chunk = Chunk(
         chunk_index=0,
         content="**Текст** раздела",
@@ -12,7 +12,7 @@ def test_build_point_payload_uses_chunk_metadata_only() -> None:
             page_numbers=[1],
         ),
     )
-    payload = build_point_payload(chunk)
+    payload = point_payload(chunk)
     meta = payload["metadata"]
     assert meta["file_name"] == "example.pdf"
     assert "eos_id" not in meta

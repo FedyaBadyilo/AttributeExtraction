@@ -5,17 +5,20 @@ from research.steps.chunking.domain.models import Chunk, StructureChunkMetadata
 from research.steps.vectorizing.domain.runner import index_chunks
 
 
-@patch("research.steps.vectorizing.domain.runner.embed_bm25")
-@patch("research.steps.vectorizing.domain.runner.uuid.uuid4")
-@patch("research.steps.vectorizing.domain.runner._embed_dense_texts")
+@patch("research.steps.vectorizing.domain.runner.embed_sparse_documents")
+@patch("research.steps.vectorizing.domain.runner.build_point")
+@patch("research.steps.vectorizing.domain.runner.embed_dense_texts")
 def test_index_chunks_uses_random_uuid_point_ids(
-    mock_embed: MagicMock,
-    mock_uuid4: MagicMock,
-    mock_bm25: MagicMock,
+    mock_embed_dense: MagicMock,
+    mock_build_point: MagicMock,
+    mock_embed_sparse: MagicMock,
 ) -> None:
-    mock_embed.return_value = [[0.1, 0.2]]
-    mock_bm25.return_value = [MagicMock()]
-    mock_uuid4.return_value = uuid.UUID("11111111-1111-1111-1111-111111111111")
+    mock_embed_dense.return_value = [[0.1, 0.2]]
+    mock_embed_sparse.return_value = [MagicMock()]
+    point = MagicMock()
+    point.id = "11111111-1111-1111-1111-111111111111"
+    point.payload = {"metadata": {"file_name": "a.pdf"}}
+    mock_build_point.return_value = point
 
     qdrant = MagicMock()
     qdrant.collection_exists.return_value = False
@@ -37,26 +40,26 @@ def test_index_chunks_uses_random_uuid_point_ids(
     qdrant.create_collection.assert_called_once()
     upload_kwargs = qdrant.upload_points.call_args.kwargs
     assert upload_kwargs["collection_name"] == "test-collection"
-    point = upload_kwargs["points"][0]
-    assert point.id == "11111111-1111-1111-1111-111111111111"
-    assert point.payload["metadata"]["file_name"] == "a.pdf"
-    assert "eos_id" not in point.payload["metadata"]
+    assert upload_kwargs["points"][0].id == "11111111-1111-1111-1111-111111111111"
+    assert upload_kwargs["points"][0].payload["metadata"]["file_name"] == "a.pdf"
+    assert "eos_id" not in upload_kwargs["points"][0].payload["metadata"]
 
 
-def test_index_chunks_recreates_existing_collection() -> None:
+@patch("research.steps.vectorizing.domain.runner.embed_sparse_documents", return_value=[MagicMock()])
+@patch("research.steps.vectorizing.domain.runner.embed_dense_texts", return_value=[[0.1]])
+def test_index_chunks_recreates_existing_collection(
+    mock_embed_dense: MagicMock,
+    mock_embed_sparse: MagicMock,
+) -> None:
     qdrant = MagicMock()
     qdrant.collection_exists.return_value = True
 
-    with (
-        patch("research.steps.vectorizing.domain.runner._embed_dense_texts", return_value=[[0.1]]),
-        patch("research.steps.vectorizing.domain.runner.embed_bm25", return_value=[MagicMock()]),
-    ):
-        chunk = Chunk(chunk_index=0, content="x", metadata=StructureChunkMetadata())
-        config = {
-            "VECTORIZING": {"embedder_model_key": "base_embedder"},
-            "EMBEDDINGS": {"base_embedder": {}},
-        }
-        index_chunks([chunk], config, "col", qdrant=qdrant)
+    chunk = Chunk(chunk_index=0, content="x", metadata=StructureChunkMetadata())
+    config = {
+        "VECTORIZING": {"embedder_model_key": "base_embedder"},
+        "EMBEDDINGS": {"base_embedder": {}},
+    }
+    index_chunks([chunk], config, "col", qdrant=qdrant)
 
     qdrant.delete_collection.assert_called_once_with("col")
     qdrant.create_collection.assert_called_once()

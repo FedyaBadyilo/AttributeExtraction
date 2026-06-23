@@ -26,6 +26,18 @@ Payload на точку:
 
 Текст для dense/BM25: `prepare_content_for_indexing` — strip markdown + prefix `header_path`.
 
+## `domain/`
+
+| Модуль | Назначение |
+|---|---|
+| `runner.py` | оркестрация: `index_chunks` |
+| `prepare.py` | текст для dense/BM25 |
+| `dense_embed.py` | dense-эмбеддинги через `get_openai_embeddings` |
+| `sparse_embed.py` | BM25: `embed_sparse_documents` (index), `embed_sparse_queries` (retrieval), `language=russian` |
+| `collection.py` | создание hybrid-коллекции (`recreate=True` по умолчанию) |
+| `points.py` | payload и `PointStruct` |
+| `upsert.py` | upload в Qdrant |
+
 ## Конфигурация
 
 Top-level:
