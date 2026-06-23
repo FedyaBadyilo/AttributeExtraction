@@ -11,6 +11,7 @@ def write_examples_manifest(path: Path, examples: list[dict]) -> None:
             "pdf_filename": example["pdf_filename"],
             "file_priority": example["file_priority"],
             "variant_execution_id": example["variant_execution_id"],
+            "class_code": example["class_code"],
         }
         for example in examples
     ]

@@ -48,6 +48,7 @@ Raw customer files must not be committed. Keep them outside Git or in a gitignor
 | `pdf_filename` | `Имя файла с расширением` |
 | `file_priority` | `Номер для обработки` |
 | `variant_execution_id` | `Идентификатор варианта исполнения` |
+| `class_code` | `nci.mtrs.class_code` по `eos_id` |
 
 #### `class_attribute_sets.json`
 
