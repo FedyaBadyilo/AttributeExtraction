@@ -50,3 +50,10 @@ class AttributeGroup(BaseModel):
 
 class AttributeGroups(BaseModel):
     groups: list[AttributeGroup]
+
+
+class ClassAttributeSet(BaseModel):
+    """Full set of extractable attributes for one NSI class."""
+
+    class_code: str
+    attributes: dict[str, ClassAttribute]  # attr_id → ClassAttribute (for_extraction=True)

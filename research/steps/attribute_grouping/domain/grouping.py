@@ -17,7 +17,7 @@ from research.steps.attribute_grouping.domain.llm_split import split_partition
 from research.steps.attribute_grouping.domain.models import (
     AttributeGroup,
     AttributeGroups,
-    ClassAttribute,
+    ClassAttributeSet,
 )
 from research.steps.attribute_grouping.domain.partition import (
     build_tight_groups_and_remainder,
@@ -26,7 +26,7 @@ from research.steps.attribute_grouping.domain.partition import (
 )
 
 
-def run_grouping(attrs_by_id: dict[str, ClassAttribute]) -> AttributeGroups:
+def run_grouping(attr_set: ClassAttributeSet) -> AttributeGroups:
     config = get_config_and_env()
     ag = config["ATTRIBUTE_GROUPING"]
     min_group_size = int(ag["min_group_size"])
@@ -37,7 +37,7 @@ def run_grouping(attrs_by_id: dict[str, ClassAttribute]) -> AttributeGroups:
     embedder_model_key: str = ag["embedder_model_key"]
     max_concurrent_requests = int(ag["max_concurrent_requests"])
 
-    all_attr_ids = sorted(attrs_by_id.keys())
+    all_attr_ids = sorted(attr_set.attributes.keys())
 
     if not all_attr_ids:
         return AttributeGroups(groups=[])
@@ -45,7 +45,7 @@ def run_grouping(attrs_by_id: dict[str, ClassAttribute]) -> AttributeGroups:
     llm = get_openai_llm(llm_model_key, config)
     langfuse_handler = get_langfuse_handler()
 
-    texts = [build_embedding_text(attrs_by_id[aid]) for aid in all_attr_ids]
+    texts = [build_embedding_text(attr_set.attributes[aid]) for aid in all_attr_ids]
     emb = embed_texts(texts, embedder_model_key, config)
     sim = cosine_similarity_matrix(emb)
     np.fill_diagonal(sim, 1.0)
@@ -72,7 +72,7 @@ def run_grouping(attrs_by_id: dict[str, ClassAttribute]) -> AttributeGroups:
         def _split_one(partition: list[str]) -> list[list[str]]:
             return split_partition(
                 partition,
-                attrs_by_id,
+                attr_set.attributes,
                 llm,
                 callbacks,
                 min_group_size=min_group_size,
