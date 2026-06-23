@@ -17,6 +17,9 @@ def get_qdrant_client(config: dict | None = None) -> QdrantClient:
         raise ValueError("QDRANT_URL is not set")
 
     kwargs: dict = {"url": url, "check_compatibility": False}
+    qdrant_timeout = config.get("QDRANT_TIMEOUT")
+    if qdrant_timeout is not None:
+        kwargs["timeout"] = int(qdrant_timeout)
     prefer_grpc = str(config.get("QDRANT_PREFER_GRPC", "")).strip().lower()
     if prefer_grpc in {"1", "true", "yes", "on"}:
         kwargs["prefer_grpc"] = True

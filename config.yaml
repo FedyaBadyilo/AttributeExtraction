@@ -43,3 +43,11 @@ CHUNKING:
   max_chunk_tokens: 512
   min_chunk_tokens: 128
   embedder_model_key: base_embedder
+
+QDRANT_URL: http://10.9.4.41:6333
+QDRANT_TIMEOUT: 1200
+QDRANT_COLLECTION_TEMPLATE: "NSI-AttributeExtraction-{eos_id}"
+QDRANT_PREFER_GRPC: true
+
+VECTORIZING:
+  embedder_model_key: base_embedder
