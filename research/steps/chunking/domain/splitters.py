@@ -1,14 +1,17 @@
 """Splitters for structure and table chunks.
 
-Both use token count via embedder tokenize API: structure by separators, tables by rows
-(header repeated in each part).
+Token count uses the embedder HuggingFace tokenizer (same model as ``EMBEDDINGS``).
+Structure text is split by separators; tables by rows with header repeated in each part.
 """
+
+from __future__ import annotations
 
 import re
 from collections.abc import Callable
+from functools import lru_cache
 
-import httpx
 from langchain_text_splitters import RecursiveCharacterTextSplitter
+from transformers import AutoTokenizer, PreTrainedTokenizerBase
 
 STRUCTURE_SEPARATORS = [
     ".\n\n",
@@ -25,40 +28,28 @@ STRUCTURE_SEPARATORS = [
 _TABLE_SEP_PATTERN = re.compile(r"^\|[\s\-|]+\|$")
 
 
+@lru_cache(maxsize=4)
+def _load_tokenizer(model: str) -> PreTrainedTokenizerBase:
+    return AutoTokenizer.from_pretrained(model)
+
+
 def make_token_count_fn(
-    tokenize_url: str,
     model: str,
     *,
     add_special_tokens: bool = True,
-    timeout: float = 30.0,
-    verify_ssl: bool = False,
 ) -> Callable[[str], int]:
-    """Build a token-count function that calls POST /tokenize (embedder API)."""
-
-    def _count(text: str) -> int:
-        if not text.strip():
-            return 0
-        with httpx.Client(verify=verify_ssl, timeout=timeout) as client:
-            response = client.post(
-                tokenize_url,
-                json={
-                    "prompt": text,
-                    "model": model,
-                    "add_special_tokens": add_special_tokens,
-                },
-            )
-            response.raise_for_status()
-            data = response.json()
-            return int(data["count"])
-
+    """Build a cached token-count function using the embedder HuggingFace tokenizer."""
+    tokenizer = _load_tokenizer(model)
     cache: dict[str, int] = {}
 
-    def cached_count(text: str) -> int:
+    def count_tokens(text: str) -> int:
+        if not text.strip():
+            return 0
         if text not in cache:
-            cache[text] = _count(text)
+            cache[text] = len(tokenizer.encode(text, add_special_tokens=add_special_tokens))
         return cache[text]
 
-    return cached_count
+    return count_tokens
 
 
 def split_structure_text(
