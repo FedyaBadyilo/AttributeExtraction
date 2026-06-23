@@ -15,6 +15,7 @@ from infra.config import get_config_and_env
 from infra.config.loader import config_logger
 from research.datasets.access import load_examples_manifest
 from research.steps.chunking.domain.models import Chunk, ChunkedDocument
+from research.steps.ocr.domain.models import SourceFile
 from research.steps.vectorizing.domain import index_chunks
 
 logger = logging.getLogger(__name__)
@@ -24,14 +25,14 @@ CHUNKING_OUTPUT_DIR = Path(__file__).resolve().parents[2] / "chunking" / "output
 
 def main() -> None:
     config = get_config_and_env()
-    manifest = load_examples_manifest()
+    source_files = [SourceFile.model_validate(e) for e in load_examples_manifest()]
     chunking_dir = CHUNKING_OUTPUT_DIR
 
-    by_eos_id: dict[int, list[dict]] = defaultdict(list)
-    for entry in manifest:
-        by_eos_id[int(entry["eos_id"])].append(entry)
+    by_eos_id: dict[int, list[SourceFile]] = defaultdict(list)
+    for sf in source_files:
+        by_eos_id[sf.eos_id].append(sf)
 
-    manifest_stems = {Path(entry["pdf_filename"]).stem for entry in manifest}
+    manifest_stems = {Path(sf.pdf_filename).stem for sf in source_files}
     if chunking_dir.is_dir():
         for path in chunking_dir.glob("*.json"):
             if path.stem not in manifest_stems:
@@ -43,8 +44,8 @@ def main() -> None:
         entries = by_eos_id[eos_id]
         items: list[Chunk] = []
 
-        for entry in entries:
-            pdf_filename = entry["pdf_filename"]
+        for sf in entries:
+            pdf_filename = sf.pdf_filename
             stem = Path(pdf_filename).stem
             chunk_path = chunking_dir / f"{stem}.json"
             if not chunk_path.exists():

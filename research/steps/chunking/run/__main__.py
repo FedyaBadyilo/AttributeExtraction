@@ -13,6 +13,7 @@ from pathlib import Path
 from infra.config.loader import config_logger
 from research.datasets.access import load_examples_manifest
 from research.steps.chunking.domain import chunk_document
+from research.steps.ocr.domain.models import SourceFile
 from research.steps.markdown_formatting.domain.models import FormattedDocument
 
 logger = logging.getLogger(__name__)
@@ -22,14 +23,14 @@ OUTPUT_DIR = Path(__file__).resolve().parents[1] / "output"
 
 
 def main() -> None:
-    manifest = load_examples_manifest()
+    source_files = [SourceFile.model_validate(e) for e in load_examples_manifest()]
     out_dir = OUTPUT_DIR
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    total = len(manifest)
-    for i, entry in enumerate(manifest, start=1):
-        eos_id = entry["eos_id"]
-        pdf_filename = entry["pdf_filename"]
+    total = len(source_files)
+    for i, sf in enumerate(source_files, start=1):
+        eos_id = sf.eos_id
+        pdf_filename = sf.pdf_filename
         stem = Path(pdf_filename).stem
         markdown_path = MARKDOWN_OUTPUT_DIR / f"{stem}.json"
         logger.info("[%d/%d] eos_id=%s  file=%s", i, total, eos_id, pdf_filename)

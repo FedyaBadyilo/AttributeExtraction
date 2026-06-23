@@ -15,6 +15,7 @@ from infra.config import get_config_and_env
 from infra.config.loader import config_logger
 from research.datasets.access import load_class_attribute_sets, load_examples_manifest
 from research.steps.attribute_grouping.domain.models import ClassAttribute
+from research.steps.ocr.domain.models import SourceFile
 from research.steps.retrieval.domain import run_retrieval
 from research.steps.retrieval.domain.query import normalize_execution_variant
 
@@ -28,9 +29,9 @@ def _to_class_attribute(raw: dict) -> ClassAttribute:
     return ClassAttribute.model_validate({k: raw[k] for k in _CLASS_ATTR_FIELDS})
 
 
-def _execution_variant_for_eos(entries: list[dict]) -> str | None:
-    for entry in sorted(entries, key=lambda row: int(row["file_priority"]), reverse=True):
-        variant = normalize_execution_variant(entry["variant_execution_id"])
+def _execution_variant_for_eos(entries: list[SourceFile]) -> str | None:
+    for sf in sorted(entries, key=lambda row: row.file_priority, reverse=True):
+        variant = normalize_execution_variant(sf.variant_execution_id)
         if variant:
             return variant
     return None
@@ -49,14 +50,14 @@ def _load_attrs_for_extraction() -> dict[str, ClassAttribute]:
 
 def main() -> None:
     config = get_config_and_env()
-    manifest = load_examples_manifest()
+    source_files = [SourceFile.model_validate(e) for e in load_examples_manifest()]
     attrs_by_id = _load_attrs_for_extraction()
     if not attrs_by_id:
         raise ValueError("No attributes with for_extraction=true in class_attribute_sets.json")
 
-    by_eos_id: dict[int, list[dict]] = defaultdict(list)
-    for entry in manifest:
-        by_eos_id[int(entry["eos_id"])].append(entry)
+    by_eos_id: dict[int, list[SourceFile]] = defaultdict(list)
+    for sf in source_files:
+        by_eos_id[sf.eos_id].append(sf)
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     eos_ids = sorted(by_eos_id)
