@@ -10,7 +10,7 @@
 - `research/datasets/processed/class_attribute_sets.json` — атрибуты класса (`for_extraction=true`).
 - `research/datasets/processed/examples_manifest.json` — список `eos_id` для debug-прогона.
 
-Поисковый запрос строится только из `attr_name`.
+Поисковый запрос строится из `attr_name`; при наличии `variant_execution_id` в manifest (берётся из записи с наибольшим `file_priority`) добавляется суффикс ` | код: <variant>`.
 
 ## Выходные данные
 

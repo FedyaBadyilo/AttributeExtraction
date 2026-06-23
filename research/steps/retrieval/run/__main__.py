@@ -16,6 +16,7 @@ from infra.config.loader import config_logger
 from research.datasets.access import load_class_attribute_sets, load_examples_manifest
 from research.steps.attribute_grouping.domain.models import ClassAttribute
 from research.steps.retrieval.domain import run_retrieval
+from research.steps.retrieval.domain.query import normalize_execution_variant
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +26,14 @@ _CLASS_ATTR_FIELDS = frozenset(ClassAttribute.model_fields)
 
 def _to_class_attribute(raw: dict) -> ClassAttribute:
     return ClassAttribute.model_validate({k: raw[k] for k in _CLASS_ATTR_FIELDS})
+
+
+def _execution_variant_for_eos(entries: list[dict]) -> str | None:
+    for entry in sorted(entries, key=lambda row: int(row["file_priority"]), reverse=True):
+        variant = normalize_execution_variant(entry["variant_execution_id"])
+        if variant:
+            return variant
+    return None
 
 
 def _load_attrs_for_extraction() -> dict[str, ClassAttribute]:
@@ -55,18 +64,21 @@ def main() -> None:
 
     for i, eos_id in enumerate(eos_ids, start=1):
         collection_name = config["QDRANT_COLLECTION_TEMPLATE"].format(eos_id=eos_id)
+        execution_variant = _execution_variant_for_eos(by_eos_id[eos_id])
         logger.info(
-            "[%d/%d] eos_id=%s  attrs=%d  collection=%s",
+            "[%d/%d] eos_id=%s  attrs=%d  execution_variant=%s  collection=%s",
             i,
             total_eos,
             eos_id,
             len(attrs_by_id),
+            execution_variant,
             collection_name,
         )
         _, results = run_retrieval(
             attrs_by_id,
             collection_name,
             config,
+            execution_variant=execution_variant,
         )
         out_path = OUTPUT_DIR / f"{eos_id}_retrieval.json"
         payload = [result.model_dump(mode="json") for result in results]

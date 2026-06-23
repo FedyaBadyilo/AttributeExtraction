@@ -90,6 +90,7 @@ def search_attributes(
     limit: int | None = None,
     prefetch_limit_dense: int | None = None,
     prefetch_limit_bm25: int | None = None,
+    execution_variant: str | None = None,
     qdrant: QdrantClient | None = None,
 ) -> list[AttributeSearchResult]:
     """Hybrid vector search per attribute (dense + BM25 via Qdrant RRF)."""
@@ -110,7 +111,7 @@ def search_attributes(
     results: list[AttributeSearchResult] = []
 
     for attribute_id, attr in attrs_by_id.items():
-        query_text = build_search_query(attr)
+        query_text = build_search_query(attr, execution_variant=execution_variant)
         if not query_text:
             results.append(AttributeSearchResult(attribute_id=attribute_id, chunks=[]))
             continue

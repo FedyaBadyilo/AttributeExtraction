@@ -18,6 +18,7 @@ def run_retrieval(
     limit: int | None = None,
     prefetch_limit_dense: int | None = None,
     prefetch_limit_bm25: int | None = None,
+    execution_variant: str | None = None,
 ) -> tuple[list[AttributeSearchResult], list[RetrievalResult]]:
     search_rows = search_attributes(
         attrs_by_id=attrs_by_id,
@@ -26,6 +27,7 @@ def run_retrieval(
         limit=limit,
         prefetch_limit_dense=prefetch_limit_dense,
         prefetch_limit_bm25=prefetch_limit_bm25,
+        execution_variant=execution_variant,
     )
     merged_per_attr = merge_context_chunks(search_rows, collection_name, config)
     results = [
