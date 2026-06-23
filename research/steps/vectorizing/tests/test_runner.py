@@ -7,15 +7,12 @@ from research.steps.vectorizing.domain.runner import index_chunks
 
 @patch("research.steps.vectorizing.domain.runner.embed_bm25")
 @patch("research.steps.vectorizing.domain.runner.uuid.uuid4")
-@patch("research.steps.vectorizing.domain.runner._embed_texts")
-@patch("research.steps.vectorizing.domain.runner._get_embedder_client")
+@patch("research.steps.vectorizing.domain.runner._embed_dense_texts")
 def test_index_chunks_uses_random_uuid_point_ids(
-    mock_embedder: MagicMock,
     mock_embed: MagicMock,
     mock_uuid4: MagicMock,
     mock_bm25: MagicMock,
 ) -> None:
-    mock_embedder.return_value = (MagicMock(), "test-model")
     mock_embed.return_value = [[0.1, 0.2]]
     mock_bm25.return_value = [MagicMock()]
     mock_uuid4.return_value = uuid.UUID("11111111-1111-1111-1111-111111111111")
@@ -51,11 +48,9 @@ def test_index_chunks_recreates_existing_collection() -> None:
     qdrant.collection_exists.return_value = True
 
     with (
-        patch("research.steps.vectorizing.domain.runner._get_embedder_client") as mock_emb_client,
-        patch("research.steps.vectorizing.domain.runner._embed_texts", return_value=[[0.1]]),
+        patch("research.steps.vectorizing.domain.runner._embed_dense_texts", return_value=[[0.1]]),
         patch("research.steps.vectorizing.domain.runner.embed_bm25", return_value=[MagicMock()]),
     ):
-        mock_emb_client.return_value = (MagicMock(), "m")
         chunk = Chunk(chunk_index=0, content="x", metadata=StructureChunkMetadata())
         config = {
             "VECTORIZING": {"embedder_model_key": "base_embedder"},

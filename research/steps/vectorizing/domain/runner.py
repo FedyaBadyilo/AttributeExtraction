@@ -7,7 +7,8 @@ import os
 import uuid
 from typing import Any
 
-from openai import OpenAI
+from infra.llm.embeddings import get_openai_embeddings
+from infra.qdrant import get_qdrant_client
 from qdrant_client import QdrantClient
 from qdrant_client.http.models import (
     Distance,
@@ -16,8 +17,6 @@ from qdrant_client.http.models import (
     SparseVectorParams,
     VectorParams,
 )
-
-from infra.qdrant import get_qdrant_client
 from research.steps.chunking.domain.models import Chunk
 from research.steps.vectorizing.domain.payload import build_point_payload
 from research.steps.vectorizing.domain.prepare import prepare_content_for_indexing
@@ -25,32 +24,15 @@ from research.steps.vectorizing.domain.sparse import embed_bm25
 
 logger = logging.getLogger(__name__)
 
-EMBED_BATCH_SIZE = 10
+EMBED_CHUNK_SIZE = 64
 UPLOAD_PARALLEL = 2
 UPLOAD_MAX_RETRIES = 3
 
 
-def _get_embedder_client(config: dict[str, Any]) -> tuple[OpenAI, str]:
-    vectorizing_cfg = config["VECTORIZING"]
-    embedder_key: str = vectorizing_cfg["embedder_model_key"]
-    embedder_cfg = config["EMBEDDINGS"][embedder_key]
-    client = OpenAI(
-        base_url=embedder_cfg["openai_api_base"],
-        api_key=embedder_cfg.get("openai_api_key"),
-        timeout=float(embedder_cfg.get("timeout", 120)),
-        max_retries=int(embedder_cfg.get("max_retries", 3)),
-    )
-    return client, embedder_cfg["model"]
-
-
-def _embed_texts(client: OpenAI, model: str, texts: list[str]) -> list[list[float]]:
-    all_vectors: list[list[float]] = []
-    for i in range(0, len(texts), EMBED_BATCH_SIZE):
-        batch = texts[i : i + EMBED_BATCH_SIZE]
-        resp = client.embeddings.create(model=model, input=batch)
-        order = sorted(resp.data, key=lambda d: d.index)
-        all_vectors.extend([d.embedding for d in order])
-    return all_vectors
+def _embed_dense_texts(texts: list[str], config: dict[str, Any]) -> list[list[float]]:
+    embedder_key: str = config["VECTORIZING"]["embedder_model_key"]
+    embedder = get_openai_embeddings(embedder_key, config)
+    return embedder.embed_documents(texts, chunk_size=EMBED_CHUNK_SIZE)
 
 
 def _ensure_collection(client: QdrantClient, collection_name: str, vector_size: int) -> None:
@@ -79,8 +61,7 @@ def index_chunks(
         for chunk in items
     ]
 
-    embed_client, model = _get_embedder_client(config)
-    vectors = _embed_texts(embed_client, model, enriched)
+    vectors = _embed_dense_texts(enriched, config)
     vector_size = len(vectors[0])
     logger.info("Embedded %d texts, vector size %d", len(vectors), vector_size)
 
