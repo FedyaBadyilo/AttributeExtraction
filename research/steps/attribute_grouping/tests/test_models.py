@@ -40,11 +40,11 @@ def test_range_type() -> None:
 
 
 def test_list_type() -> None:
-    assert _make("Список").attr_type == AttrType.STRING
+    assert _make("Список").attr_type == AttrType.ENUM
 
 
-def test_multiset_type() -> None:
-    assert _make("Набор значений").attr_type == AttrType.MULTISET
+def test_enum_list_type() -> None:
+    assert _make("Набор значений").attr_type == AttrType.ENUM_LIST
 
 
 def test_unknown_nci_type_raises() -> None:

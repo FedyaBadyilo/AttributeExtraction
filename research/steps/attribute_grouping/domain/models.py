@@ -9,7 +9,8 @@ class AttrType(str, Enum):
     STRING = "string"
     NUMBER = "number"
     RANGE = "range"
-    MULTISET = "list[str]"
+    ENUM = "enum"
+    ENUM_LIST = "enum_list"
 
 
 _NCI_TYPE_MAP: dict[str, AttrType] = {
@@ -17,8 +18,8 @@ _NCI_TYPE_MAP: dict[str, AttrType] = {
     "Вещественное число": AttrType.NUMBER,
     "Целое число": AttrType.NUMBER,
     "Диапазон": AttrType.RANGE,
-    "Список": AttrType.STRING,
-    "Набор значений": AttrType.MULTISET,
+    "Список": AttrType.ENUM,
+    "Набор значений": AttrType.ENUM_LIST,
 }
 
 
