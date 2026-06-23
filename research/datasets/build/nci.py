@@ -55,7 +55,6 @@ def fetch_class_attribute_sets(class_codes: list[str]) -> dict[str, list[dict]]:
                         COALESCE(a.attr_name, ca.src_attr_name) AS attr_name,
                         a.attr_type,
                         a.descr,
-                        ca.def_unit,
                         ca.req_data,
                         ca.req_attr,
                         ca.is_main
@@ -68,6 +67,30 @@ def fetch_class_attribute_sets(class_codes: list[str]) -> dict[str, list[dict]]:
                 )
                 result[class_code] = cur.fetchall()
             return result
+
+
+def fetch_attr_details(class_codes: list[str]) -> dict[tuple[str, str], dict]:
+    with connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT
+                    class_code,
+                    attr_id,
+                    data_type,
+                    units,
+                    unit_type,
+                    val_text
+                FROM nci.attr_details
+                WHERE class_code = ANY(%s)
+                """,
+                (sorted(set(class_codes)),),
+            )
+            return {
+                (row["class_code"], row["attr_id"]): row
+                for row in cur.fetchall()
+                if row["class_code"] is not None and row["attr_id"] is not None
+            }
 
 
 def fetch_ground_truth(gids: list[int]) -> list[dict]:

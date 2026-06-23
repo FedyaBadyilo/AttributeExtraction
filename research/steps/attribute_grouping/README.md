@@ -18,13 +18,22 @@
 ```json
 {
   "class_code": [
-    {"attr_id": "...", "attr_name": "...", "descr": "...", "attr_type": "Строка", "for_extraction": true},
-    ...
+    {
+      "attr_id": "...",
+      "attr_name": "...",
+      "descr": "...",
+      "attr_type": "Строка",
+      "units": ["мм", "м", "см"],
+      "allowed_values": ["значение1", "значение2"],
+      "for_extraction": true
+    }
   ]
 }
 ```
 
 Поле `attr_type` принимает NCI-строки: `Строка`, `Вещественное число`, `Целое число`, `Диапазон`, `Список`, `Набор значений`.
+
+`units` и `allowed_values` опциональные.
 
 ## Выходные данные
 

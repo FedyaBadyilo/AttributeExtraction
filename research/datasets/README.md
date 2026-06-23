@@ -31,6 +31,7 @@ Raw customer files must not be committed. Keep them outside Git or in a gitignor
 |---|---|
 | `mtrs` | `gid`, `eos_id`, `class_code` по ID из манифеста |
 | `class_attrs` + `attrs` | метаданные атрибутов класса |
+| `attr_details` | допустимые ЕИ (`units`) и значения списков (`val_text`) |
 | `mtr_attr_vals` | ground truth; дедупликация `DISTINCT ON (gid, attr_id)` в SQL |
 
 Переменные: `DB_HOST`, `DB_NAME`, `DB_PORT`, `DB_LOGIN`, `DB_PASSWORD`.
@@ -58,7 +59,8 @@ Raw customer files must not be committed. Keep them outside Git or in a gitignor
 | `attr_name` | `nci.attrs.attr_name` / `nci.class_attrs.src_attr_name` |
 | `attr_type` | `nci.attrs.attr_type` |
 | `descr` | `nci.attrs.descr` |
-| `def_unit` | `nci.class_attrs.def_unit` |
+| `units` | `nci.attr_details.units` — массив коротких символов ЕИ; `null`, если записи нет в `attr_details` |
+| `allowed_values` | `nci.attr_details.val_text` для типов «Список» / «Набор значений»; `null` иначе |
 | `req_data` | `nci.class_attrs.req_data` |
 | `req_attr` | `nci.class_attrs.req_attr` |
 | `is_main` | `nci.class_attrs.is_main` |
@@ -81,6 +83,7 @@ Raw customer files must not be committed. Keep them outside Git or in a gitignor
 | `__main__.py` | CLI |
 | `manifest.py` | чтение Excel-манифеста |
 | `nci.py` | SQL-запросы к PostgreSQL |
+| `attr_details.py` | парсинг и merge обогащения из `nci.attr_details` |
 | `rules.py` | `for_extraction` / `exclusion_reason` |
 | `builder.py` | оркестрация сборки |
 | `io.py` | запись артефактов |

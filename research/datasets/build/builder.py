@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from research.datasets.build import io, manifest, nci, rules
+from research.datasets.build import attr_details, io, manifest, nci, rules
 
 
 def build_dataset(manifest_path: Path, output_dir: Path) -> None:
@@ -18,10 +18,18 @@ def build_dataset(manifest_path: Path, output_dir: Path) -> None:
 
     class_codes = [mtr_by_gid[gid]["class_code"] for gid in gids]
     raw_sets = nci.fetch_class_attribute_sets(class_codes)
+    details_by_key = nci.fetch_attr_details(class_codes)
     class_attribute_sets: dict[str, list[dict]] = {}
     for class_code, attrs in raw_sets.items():
         class_attribute_sets[class_code] = [
-            rules.apply_extraction_flags(dict(attr)) for attr in attrs
+            rules.apply_extraction_flags(
+                attr_details.apply_attr_details(
+                    dict(attr),
+                    details_by_key.get((class_code, attr["attr_id"])),
+                    class_code=class_code,
+                )
+            )
+            for attr in attrs
         ]
 
     ground_truth_rows = nci.fetch_ground_truth(gids)
