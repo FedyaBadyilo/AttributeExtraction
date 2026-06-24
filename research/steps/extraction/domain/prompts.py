@@ -1,7 +1,16 @@
 from __future__ import annotations
 
+import re
+
 from research.steps.attribute_grouping.domain.models import ClassAttribute
+from research.steps.markdown_formatting.domain.structure.annotations.processors.table.processor import (
+    TABLE_PLACEHOLDER_TEMPLATE,
+)
 from research.steps.reranking.domain.models import RerankChunk
+
+_TABLE_PH_RE = re.compile(
+    re.escape(TABLE_PLACEHOLDER_TEMPLATE).replace(re.escape("{}"), r"[^\s>]+")
+)
 
 SYSTEM_INSTRUCTION = """# Role
 You are an attribute extraction system for technical specification documents (ТЗ).
@@ -95,12 +104,13 @@ def _format_context(
     for i, chunk in enumerate(chunks, start=1):
         file_priority = priority_by_point_id.get(chunk.display_point_id, 0)
         header_path_str = " > ".join(chunk.header_path)
+        content = _TABLE_PH_RE.sub("", chunk.content)
         parts.append(
             CHUNK_BLOCK_TEMPLATE.format(
                 chunk_number=i,
                 file_priority=file_priority,
                 header_path=header_path_str,
-                content=chunk.content,
+                content=content,
             )
         )
     return "\n\n".join(parts)
