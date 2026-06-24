@@ -81,7 +81,7 @@ def test_enum_list_schema_value_field_type() -> None:
     value_annotation = schema.model_fields["value"].annotation
     assert value_annotation == list[str] | None
     json_schema = schema.model_json_schema()
-    assert "enum" in json_schema["properties"]["value"]
+    assert json_schema["properties"]["value"]["items"]["enum"] == ["X", "Y"]
 
 
 def test_build_group_extraction_response_model_tuple_length() -> None:

@@ -175,7 +175,7 @@ def build_extraction_schema(
                     "List of enum values explicitly stated in context. Each item must match one allowed enum value "
                     "(character-for-character). Null if not explicitly present."
                 ),
-                json_schema_extra={"enum": allowed_values + [None]},
+                json_schema_extra={"items": {"type": "string", "enum": allowed_values}},
             )
 
         _EnumListWithValues.model_rebuild()
