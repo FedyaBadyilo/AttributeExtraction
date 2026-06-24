@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import hashlib
 import logging
+from collections import defaultdict
 from typing import Any
 
 from pydantic import BaseModel
 from qdrant_client import QdrantClient
 from qdrant_client.http import models as qdrant_models
 
-from research.steps.chunking.domain.models import ChunkMetadataBase
+from research.steps.chunking.domain.models import ChunkMetadataBase, TableChunkMetadata
 from research.steps.markdown_formatting.domain.structure.annotations.processors.table.processor import (
     TABLE_PLACEHOLDER_TEMPLATE,
 )
@@ -19,6 +20,9 @@ from research.steps.retrieval.domain.models import ChunkHit, ChunkPayload
 logger = logging.getLogger(__name__)
 
 SCROLL_PAGE_SIZE = 100
+TABLE_GAP_MARKER = "| ... |"
+
+IndexedSplit = tuple[int, str, str]
 
 
 def _point_id_str(point: Any) -> str:
@@ -33,12 +37,49 @@ def compute_merged_chunk_id(source_point_ids: list[str]) -> str:
     return hashlib.sha256(payload.encode()).hexdigest()
 
 
+def _strip_table_header(content: str) -> str:
+    """Return table body without the header/separator block."""
+    lines = content.splitlines()
+    for i, line in enumerate(lines):
+        if line.startswith("| -"):
+            return "\n".join(lines[i + 1 :])
+    return content
+
+
+def _join_splits_with_header_dedup(indexed_splits: list[IndexedSplit]) -> tuple[str, list[str]]:
+    """Join table splits with header dedup and gap markers between non-adjacent clusters."""
+    if not indexed_splits:
+        return "", []
+
+    clusters: list[list[IndexedSplit]] = [[indexed_splits[0]]]
+    for split in indexed_splits[1:]:
+        prev_idx = clusters[-1][-1][0]
+        if split[0] == prev_idx + 1:
+            clusters[-1].append(split)
+        else:
+            clusters.append([split])
+
+    parts: list[str] = []
+    point_ids: list[str] = []
+    for cluster_i, cluster in enumerate(clusters):
+        if cluster_i > 0:
+            parts.append(TABLE_GAP_MARKER)
+        for split_i, (table_chunk_index, point_id, content) in enumerate(cluster):
+            if cluster_i == 0 and split_i == 0:
+                parts.append(content)
+            else:
+                parts.append(_strip_table_header(content))
+            point_ids.append(point_id)
+
+    return "\n".join(parts), point_ids
+
+
 def _get_table_splits_sorted(
     qdrant: QdrantClient,
     collection_name: str,
     table_uid: str,
-) -> list[tuple[str, str]]:
-    """Return (point_id, content) for all splits of a table, sorted by point_id (= document order)."""
+) -> list[IndexedSplit]:
+    """Return indexed splits for a table, sorted by table_chunk_index."""
     scroll_filter = qdrant_models.Filter(
         must=[
             qdrant_models.FieldCondition(
@@ -68,9 +109,16 @@ def _get_table_splits_sorted(
     if not all_points:
         logger.warning("Table chunk not found for table_uid=%s", table_uid)
         return []
-    sorted_points = sorted(all_points, key=lambda point: _point_id_str(point))
+    sorted_points = sorted(
+        all_points,
+        key=lambda point: ChunkPayload.model_validate(point.payload).metadata.table_chunk_index,
+    )
     return [
-        (_point_id_str(p), ChunkPayload.model_validate(p.payload).content)
+        (
+            ChunkPayload.model_validate(p.payload).metadata.table_chunk_index,
+            _point_id_str(p),
+            ChunkPayload.model_validate(p.payload).content,
+        )
         for p in sorted_points
     ]
 
@@ -79,9 +127,7 @@ def _take_table_head(
     splits: list[tuple[str, str]],
     max_chars: int,
 ) -> tuple[list[str], str]:
-    """Take splits from the start of a table up to max_chars.
-    Returns (included_point_ids, combined_content).
-    """
+    """Take splits from the start of a table up to max_chars."""
     included_ids: list[str] = []
     included_parts: list[str] = []
     total = 0
@@ -93,6 +139,60 @@ def _take_table_head(
         included_parts.append(content)
         total += cost
     return included_ids, "\n".join(included_parts)
+
+
+def _fetch_mandatory_table_chunks(
+    qdrant: QdrantClient,
+    collection_name: str,
+    point_ids: list[str],
+) -> list[tuple[str, int, str, str]]:
+    """Fetch table chunks by point ids. Returns (table_uid, table_chunk_index, point_id, content)."""
+    if not point_ids:
+        return []
+    points = qdrant.retrieve(
+        collection_name=collection_name,
+        ids=point_ids,
+        with_payload=True,
+    )
+    result: list[tuple[str, int, str, str]] = []
+    for point in points:
+        payload = ChunkPayload.model_validate(point.payload)
+        metadata = payload.metadata
+        if metadata.chunk_type != ChunkMetadataBase.CHUNK_TYPE_TABLE:
+            continue
+        table_metadata = TableChunkMetadata.model_validate(metadata.model_dump())
+        result.append(
+            (
+                table_metadata.table_uid,
+                table_metadata.table_chunk_index,
+                _point_id_str(point),
+                payload.content,
+            )
+        )
+    return result
+
+
+def _get_structure_chunk(
+    qdrant: QdrantClient,
+    collection_name: str,
+    section_id: str,
+) -> tuple[str, list[str], list[str]]:
+    """Fetch structure chunk by section_id (structure point id)."""
+    points = qdrant.retrieve(
+        collection_name=collection_name,
+        ids=[section_id],
+        with_payload=True,
+    )
+    if not points:
+        logger.warning("Structure chunk not found for section_id=%s", section_id)
+        return ("", [], [])
+    payload = ChunkPayload.model_validate(points[0].payload)
+    metadata = payload.metadata
+    return (
+        payload.content,
+        list(metadata.table_uids),
+        list(metadata.header_path),
+    )
 
 
 def _get_structure_by_table_uid(
@@ -133,129 +233,57 @@ def _get_structure_by_table_uid(
     )
 
 
-def _build_structure_hit_block(
-    structure_content: str,
-    structure_point_id: str,
-    table_uids: list[str],
-    qdrant: QdrantClient,
-    collection_name: str,
+def _merged_len_after_table_replace(merged: str, placeholder: str, table_content: str) -> int:
+    return len(merged) - len(placeholder) + len(table_content)
+
+
+def _select_expanded_table_splits(
+    all_splits_indexed: list[IndexedSplit],
+    mandatory: list[IndexedSplit],
     *,
-    max_table_chars: int,
-    max_merged_chars: int,
-) -> tuple[str, list[str]]:
-    """Build a block for a structure hit: add table heads in section order within budget.
+    max_merged_chars: int | None,
+    merged: str,
+    placeholder: str,
+) -> list[IndexedSplit]:
+    """Expand outward from each mandatory split index (Variant A)."""
+    index_to_split = {idx: (idx, pid, content) for idx, pid, content in all_splits_indexed}
+    mandatory_indices = {idx for idx, _, _ in mandatory}
+    included_indices = set(mandatory_indices)
 
-    Only the beginning of each table (up to max_table_chars) is included.
-    Stops adding tables once total block size would exceed max_merged_chars.
-    Returns (merged_text, source_point_ids).
-    """
-    merged = structure_content
-    source_ids: list[str] = [structure_point_id]
-    budget_exhausted = False
+    if max_merged_chars is None:
+        return sorted([index_to_split[i] for i in included_indices], key=lambda x: x[0])
 
-    for uid in dict.fromkeys(table_uids):
-        placeholder = TABLE_PLACEHOLDER_TEMPLATE.format(uid)
-        if budget_exhausted:
-            merged = merged.replace(placeholder, "")
-            continue
-        splits = _get_table_splits_sorted(qdrant, collection_name, uid)
-        if not splits:
-            merged = merged.replace(placeholder, "")
-            continue
-        included_ids, table_content = _take_table_head(splits, max_table_chars)
-        if len(merged) + len(table_content) > max_merged_chars:
-            merged = merged.replace(placeholder, "")
-            budget_exhausted = True
-        else:
-            merged = merged.replace(placeholder, table_content)
-            source_ids.extend(included_ids)
+    def _fits(indices: set[int]) -> bool:
+        splits = sorted([index_to_split[i] for i in indices], key=lambda x: x[0])
+        table_content, _ = _join_splits_with_header_dedup(splits)
+        return _merged_len_after_table_replace(merged, placeholder, table_content) <= max_merged_chars
 
-    return merged, sorted(set(source_ids))
+    min_idx = min(index_to_split)
+    max_idx = max(index_to_split)
 
+    for seed_idx in sorted(mandatory_indices):
+        left = seed_idx - 1
+        right = seed_idx + 1
+        while left >= min_idx or right <= max_idx:
+            added = False
+            if left >= min_idx:
+                if left in index_to_split and left not in included_indices:
+                    trial = included_indices | {left}
+                    if _fits(trial):
+                        included_indices = trial
+                        added = True
+                left -= 1
+            if right <= max_idx:
+                if right in index_to_split and right not in included_indices:
+                    trial = included_indices | {right}
+                    if _fits(trial):
+                        included_indices = trial
+                        added = True
+                right += 1
+            if not added:
+                break
 
-def _build_table_hit_block(
-    hit_point_id: str,
-    hit_content: str,
-    hit_table_uid: str,
-    structure_content: str,
-    structure_point_id: str,
-    section_table_uids: list[str],
-    qdrant: QdrantClient,
-    collection_name: str,
-    *,
-    max_table_chars: int,
-    max_merged_chars: int,
-) -> tuple[str, list[str]]:
-    """Build a block for a table hit: expand neighbors outward from the hit, then other tables.
-
-    The hit chunk is always included regardless of budget. Neighbors are added
-    alternating left/right until the window budget is exhausted. If budget remains,
-    heads of other section tables are appended in document order.
-    Returns (merged_text, source_point_ids).
-    """
-    all_splits = _get_table_splits_sorted(qdrant, collection_name, hit_table_uid)
-    all_ids = [pid for pid, _ in all_splits]
-
-    if hit_point_id in all_ids:
-        hit_idx = all_ids.index(hit_point_id)
-    else:
-        all_splits = [(hit_point_id, hit_content)]
-        hit_idx = 0
-
-    # Always include the hit; expand outward while window_budget allows.
-    # window_budget is the budget for table content only (structure text is separate).
-    included: dict[str, str] = {hit_point_id: all_splits[hit_idx][1]}
-    window_budget = max(len(all_splits[hit_idx][1]), max_merged_chars - len(structure_content))
-    window_chars = len(all_splits[hit_idx][1])
-
-    left = hit_idx - 1
-    right = hit_idx + 1
-    while left >= 0 or right < len(all_splits):
-        added = False
-        if left >= 0:
-            pid, content = all_splits[left]
-            if window_chars + len(content) <= window_budget:
-                included[pid] = content
-                window_chars += len(content)
-                added = True
-            left -= 1
-        if right < len(all_splits):
-            pid, content = all_splits[right]
-            if window_chars + len(content) <= window_budget:
-                included[pid] = content
-                window_chars += len(content)
-                added = True
-            right += 1
-        if not added:
-            break
-
-    # Assemble window in document order
-    window_ids_ordered = [pid for pid, _ in all_splits if pid in included]
-    window_content = "\n".join(included[pid] for pid in window_ids_ordered)
-
-    merged = structure_content
-    hit_placeholder = TABLE_PLACEHOLDER_TEMPLATE.format(hit_table_uid)
-    merged = merged.replace(hit_placeholder, window_content)
-    source_ids: list[str] = [structure_point_id] + window_ids_ordered
-
-    # Fill remaining budget with heads of other section tables
-    for uid in dict.fromkeys(section_table_uids):
-        if uid == hit_table_uid:
-            continue
-        placeholder = TABLE_PLACEHOLDER_TEMPLATE.format(uid)
-        remaining = max_merged_chars - len(merged)
-        if remaining <= 0:
-            merged = merged.replace(placeholder, "")
-            continue
-        splits = _get_table_splits_sorted(qdrant, collection_name, uid)
-        other_ids, other_content = _take_table_head(splits, min(max_table_chars, remaining))
-        if other_content and len(merged) + len(other_content) <= max_merged_chars:
-            merged = merged.replace(placeholder, other_content)
-            source_ids.extend(other_ids)
-        else:
-            merged = merged.replace(placeholder, "")
-
-    return merged, sorted(set(source_ids))
+    return sorted([index_to_split[i] for i in included_indices], key=lambda x: x[0])
 
 
 class MergedChunkRow(BaseModel):
@@ -268,7 +296,68 @@ class MergedChunkRow(BaseModel):
     section_id: str
 
 
-def get_structure_only_merged_chunks(
+def build_merged_section(
+    section_id: str,
+    mandatory_table_point_ids: list[str],
+    qdrant: QdrantClient,
+    collection_name: str,
+    *,
+    max_table_chars: int,
+    max_merged_chars: int | None = None,
+) -> MergedChunkRow:
+    """Build one merged section block from structure and table splits."""
+    structure_content, table_uids, header_path = _get_structure_chunk(
+        qdrant, collection_name, section_id
+    )
+    mandatory_rows = _fetch_mandatory_table_chunks(qdrant, collection_name, mandatory_table_point_ids)
+    mandatory_by_uid: dict[str, list[IndexedSplit]] = defaultdict(list)
+    for table_uid, table_chunk_index, point_id, content in mandatory_rows:
+        mandatory_by_uid[table_uid].append((table_chunk_index, point_id, content))
+
+    merged = structure_content
+    source_ids: list[str] = [section_id]
+
+    for uid in table_uids:
+        placeholder = TABLE_PLACEHOLDER_TEMPLATE.format(uid)
+        if placeholder not in merged:
+            continue
+
+        if uid not in mandatory_by_uid:
+            if max_merged_chars is not None:
+                splits_indexed = _get_table_splits_sorted(qdrant, collection_name, uid)
+                splits = [(pid, content) for _, pid, content in splits_indexed]
+                included_ids, table_content = _take_table_head(splits, max_table_chars)
+                if table_content and _merged_len_after_table_replace(merged, placeholder, table_content) <= max_merged_chars:
+                    merged = merged.replace(placeholder, table_content)
+                    source_ids.extend(included_ids)
+            continue
+
+        all_splits_indexed = _get_table_splits_sorted(qdrant, collection_name, uid)
+        mandatory_splits = sorted(mandatory_by_uid[uid], key=lambda x: x[0])
+        if max_merged_chars is None:
+            included_splits = all_splits_indexed
+        else:
+            included_splits = _select_expanded_table_splits(
+                all_splits_indexed,
+                mandatory_splits,
+                max_merged_chars=max_merged_chars,
+                merged=merged,
+                placeholder=placeholder,
+            )
+        table_content, included_ids = _join_splits_with_header_dedup(included_splits)
+        merged = merged.replace(placeholder, table_content)
+        source_ids.extend(included_ids)
+
+    return MergedChunkRow(
+        display_point_id=section_id,
+        merged_text=merged,
+        header_path=header_path,
+        source_point_ids=sorted(set(source_ids)),
+        section_id=section_id,
+    )
+
+
+def get_merged_chunks_for_attribute(
     chunks: list[ChunkHit],
     qdrant: QdrantClient,
     collection_name: str,
@@ -277,80 +366,51 @@ def get_structure_only_merged_chunks(
     max_merged_chars_structure: int,
     max_merged_chars_table: int,
 ) -> list[MergedChunkRow]:
-    """Build merged context blocks from search hits.
-
-    Structure hits: head of tables in section order, small budget.
-    Table hits: window around hit expanding outward, larger budget.
-    Each table hit produces its own block; dedup by merged_chunk_id happens in runner.
-    """
-    seen_structure_ids: set[str] = set()
-    result: list[MergedChunkRow] = []
-    id_to_chunk = {chunk.id: chunk for chunk in chunks}
-
+    """Build one merged block per section from search hits."""
+    sections: dict[str, list[ChunkHit]] = defaultdict(list)
     for chunk in chunks:
-        payload = chunk.payload
-        metadata = payload.metadata
-        chunk_type = metadata.chunk_type
-
-        if chunk_type == ChunkMetadataBase.CHUNK_TYPE_STRUCTURE:
-            structure_point_id = chunk.id
-            if structure_point_id in seen_structure_ids:
+        metadata = chunk.payload.metadata
+        if metadata.chunk_type == ChunkMetadataBase.CHUNK_TYPE_STRUCTURE:
+            section_id = chunk.id
+        elif metadata.chunk_type == ChunkMetadataBase.CHUNK_TYPE_TABLE:
+            section_id, _, _, _ = _get_structure_by_table_uid(
+                qdrant, collection_name, metadata.table_uid
+            )
+            if not section_id:
                 continue
-            seen_structure_ids.add(structure_point_id)
+        else:
+            continue
+        sections[section_id].append(chunk)
 
-            merged_text, source_ids = _build_structure_hit_block(
-                payload.content,
-                structure_point_id,
-                list(metadata.table_uids),
+    result: list[MergedChunkRow] = []
+    for section_id, section_chunks in sections.items():
+        has_structure = any(
+            c.payload.metadata.chunk_type == ChunkMetadataBase.CHUNK_TYPE_STRUCTURE
+            for c in section_chunks
+        )
+        has_table = any(
+            c.payload.metadata.chunk_type == ChunkMetadataBase.CHUNK_TYPE_TABLE
+            for c in section_chunks
+        )
+        max_merged_chars = (
+            max_merged_chars_table
+            if has_structure and has_table
+            else max_merged_chars_structure
+        )
+        mandatory_table_ids = [
+            c.id
+            for c in section_chunks
+            if c.payload.metadata.chunk_type == ChunkMetadataBase.CHUNK_TYPE_TABLE
+        ]
+        result.append(
+            build_merged_section(
+                section_id,
+                mandatory_table_ids,
                 qdrant,
                 collection_name,
                 max_table_chars=max_table_chars,
-                max_merged_chars=max_merged_chars_structure,
+                max_merged_chars=max_merged_chars,
             )
-            result.append(
-                MergedChunkRow(
-                    display_point_id=structure_point_id,
-                    merged_text=merged_text,
-                    header_path=list(metadata.header_path),
-                    source_point_ids=source_ids,
-                    section_id=structure_point_id,
-                )
-            )
-
-        elif chunk_type == ChunkMetadataBase.CHUNK_TYPE_TABLE:
-            table_uid = metadata.table_uid
-            structure_point_id, structure_content, section_table_uids, structure_header_path = (
-                _get_structure_by_table_uid(qdrant, collection_name, table_uid)
-            )
-            if not structure_point_id:
-                continue
-            if not section_table_uids:
-                structure_hit = id_to_chunk.get(structure_point_id)
-                if structure_hit is not None:
-                    section_table_uids = list(structure_hit.payload.metadata.table_uids)
-                else:
-                    section_table_uids = [table_uid]
-
-            merged_text, source_ids = _build_table_hit_block(
-                chunk.id,
-                payload.content,
-                table_uid,
-                structure_content,
-                structure_point_id,
-                section_table_uids,
-                qdrant,
-                collection_name,
-                max_table_chars=max_table_chars,
-                max_merged_chars=max_merged_chars_table,
-            )
-            result.append(
-                MergedChunkRow(
-                    display_point_id=chunk.id,
-                    merged_text=merged_text,
-                    header_path=structure_header_path,
-                    source_point_ids=source_ids,
-                    section_id=structure_point_id,
-                )
-            )
+        )
 
     return result

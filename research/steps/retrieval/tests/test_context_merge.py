@@ -1,24 +1,81 @@
-"""Tests for hit-anchored merge logic in context_merge."""
+"""Tests for section-based merge logic in context_merge."""
 
 from __future__ import annotations
 
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from research.steps.retrieval.domain.merge.context_merge import (
-    _build_structure_hit_block,
-    _build_table_hit_block,
+    TABLE_GAP_MARKER,
+    _join_splits_with_header_dedup,
+    _strip_table_header,
     _take_table_head,
+    build_merged_section,
 )
 
 TABLE_PLACEHOLDER_TEMPLATE = "<table {}>"
 
+_PATCH_STRUCTURE = "research.steps.retrieval.domain.merge.context_merge._get_structure_chunk"
 _PATCH_SPLITS = "research.steps.retrieval.domain.merge.context_merge._get_table_splits_sorted"
-_PATCH_STRUCTURE = "research.steps.retrieval.domain.merge.context_merge._get_structure_by_table_uid"
+_PATCH_MANDATORY = "research.steps.retrieval.domain.merge.context_merge._fetch_mandatory_table_chunks"
 
 
-def _stub_qdrant():
-    from unittest.mock import MagicMock
+def _stub_qdrant() -> MagicMock:
     return MagicMock()
+
+
+def _table_split(index: int, point_id: str, header: str, rows: str) -> tuple[int, str, str]:
+    content = f"{header}\n| --- | --- |\n{rows}"
+    return (index, point_id, content)
+
+
+# --- _strip_table_header ---
+
+
+def test_strip_table_header_removes_header_block() -> None:
+    content = "| col1 | col2 |\n| --- | --- |\n| 1 | 2 |"
+    assert _strip_table_header(content) == "| 1 | 2 |"
+
+
+def test_strip_table_header_no_separator_returns_as_is() -> None:
+    content = "plain text"
+    assert _strip_table_header(content) == content
+
+
+# --- _join_splits_with_header_dedup ---
+
+
+def test_join_splits_adjacent_cluster_keeps_one_header() -> None:
+    splits = [
+        _table_split(0, "p0", "| h1 | h2 |", "| 1 | 2 |"),
+        _table_split(1, "p1", "| h1 | h2 |", "| 3 | 4 |"),
+    ]
+    text, ids = _join_splits_with_header_dedup(splits)
+    assert text.count("| --- | --- |") == 1
+    assert "| 1 | 2 |" in text
+    assert "| 3 | 4 |" in text
+    assert TABLE_GAP_MARKER not in text
+    assert ids == ["p0", "p1"]
+
+
+def test_join_splits_non_adjacent_clusters_insert_gap_marker() -> None:
+    splits = [
+        _table_split(0, "p0", "| h1 | h2 |", "| 1 | 2 |"),
+        _table_split(2, "p2", "| h1 | h2 |", "| 5 | 6 |"),
+    ]
+    text, ids = _join_splits_with_header_dedup(splits)
+    assert TABLE_GAP_MARKER in text
+    assert text.index("| 1 | 2 |") < text.index(TABLE_GAP_MARKER) < text.index("| 5 | 6 |")
+    assert ids == ["p0", "p2"]
+
+
+def test_join_splits_three_clusters_two_gaps() -> None:
+    splits = [
+        _table_split(0, "p0", "| h |", "| a |"),
+        _table_split(2, "p2", "| h |", "| b |"),
+        _table_split(5, "p5", "| h |", "| c |"),
+    ]
+    text, _ = _join_splits_with_header_dedup(splits)
+    assert text.count(TABLE_GAP_MARKER) == 2
 
 
 # --- _take_table_head ---
@@ -38,187 +95,73 @@ def test_take_table_head_partial() -> None:
     assert content == "a" * 50
 
 
-def test_take_table_head_empty() -> None:
-    ids, content = _take_table_head([], max_chars=100)
-    assert ids == []
-    assert content == ""
+# --- build_merged_section ---
 
 
-def test_take_table_head_exact_boundary() -> None:
-    splits = [("p1", "a" * 10), ("p2", "b" * 10)]
-    # cost of p1 = 10, cost of p2 = 10 + 1 (newline) = 11; total = 21
-    ids, content = _take_table_head(splits, max_chars=20)
-    assert ids == ["p1"]
-
-
-# --- _build_structure_hit_block ---
-
-
-def test_structure_hit_block_replaces_placeholders() -> None:
+def test_build_merged_section_mandatory_table_replaces_placeholder() -> None:
     uid = "uid-A"
-    splits = [("p1", "row1"), ("p2", "row2")]
-    structure = f"header\n{TABLE_PLACEHOLDER_TEMPLATE.format(uid)}\nfooter"
+    structure = f"intro\n{TABLE_PLACEHOLDER_TEMPLATE.format(uid)}\noutro"
+    splits = [
+        _table_split(0, "p0", "| h |", "| 1 |"),
+        _table_split(1, "p1", "| h |", "| 2 |"),
+    ]
 
-    with patch(_PATCH_SPLITS, return_value=splits):
-        text, source_ids = _build_structure_hit_block(
-            structure, "pt-S", [uid], _stub_qdrant(), "col",
-            max_table_chars=1000,
-            max_merged_chars=5000,
+    with (
+        patch(_PATCH_STRUCTURE, return_value=(structure, [uid], ["Section"])),
+        patch(_PATCH_MANDATORY, return_value=[(uid, 1, "p1", splits[1][2])]),
+        patch(_PATCH_SPLITS, return_value=splits),
+    ):
+        row = build_merged_section(
+            "pt-S", ["p1"], _stub_qdrant(), "col",
+            max_table_chars=5000,
+            max_merged_chars=10000,
         )
 
-    assert "row1" in text
-    assert "row2" in text
-    assert TABLE_PLACEHOLDER_TEMPLATE.format(uid) not in text
-    assert "pt-S" in source_ids
-    assert "p1" in source_ids
+    assert TABLE_PLACEHOLDER_TEMPLATE.format(uid) not in row.merged_text
+    assert "| 2 |" in row.merged_text
+    assert "pt-S" in row.source_point_ids
+    assert "p1" in row.source_point_ids
 
 
-def test_structure_hit_block_budget_stops_fetching() -> None:
-    uid_a, uid_b = "uid-A", "uid-B"
-    # Use a tight budget: structure text has placeholders, after replacing uid_a's
-    # placeholder the merged text will be exactly at the limit for uid_b not to fit.
-    table_a = "x" * 100
-    table_b = "y" * 100
-    structure = "header"  # no placeholders for simplicity — just check budget_exhausted flag
+def test_build_merged_section_leaves_placeholder_when_no_budget() -> None:
+    uid = "uid-A"
+    structure = f"{TABLE_PLACEHOLDER_TEMPLATE.format(uid)}"
+    splits = [("p0", "x" * 100)]
 
-    # Build a structure that already has table_a in it (pre-replaced) so budget is tight
-    # Use a structure with only one table but verify uid_b gets dropped via budget_exhausted
-    structure_with_two = (
-        f"{TABLE_PLACEHOLDER_TEMPLATE.format(uid_a)}"
-        f"{TABLE_PLACEHOLDER_TEMPLATE.format(uid_b)}"
-    )
-    # budget just big enough for structure + table_a, but not table_b
-    budget = len(structure_with_two) + len(table_a)
-
-    def _fake_splits(qdrant, col, uid):
-        return [("p-a", table_a)] if uid == uid_a else [("p-b", table_b)]
-
-    with patch(_PATCH_SPLITS, side_effect=_fake_splits):
-        text, source_ids = _build_structure_hit_block(
-            structure_with_two, "pt-S", [uid_a, uid_b], _stub_qdrant(), "col",
+    with (
+        patch(_PATCH_STRUCTURE, return_value=(structure, [uid], [])),
+        patch(_PATCH_MANDATORY, return_value=[]),
+        patch(_PATCH_SPLITS, return_value=[(0, "p0", "x" * 100)]),
+    ):
+        row = build_merged_section(
+            "pt-S", [], _stub_qdrant(), "col",
             max_table_chars=200,
-            max_merged_chars=budget,
+            max_merged_chars=10,
         )
 
-    assert table_a in text
-    assert table_b not in text
-    assert "p-a" in source_ids
-    assert "p-b" not in source_ids
+    assert TABLE_PLACEHOLDER_TEMPLATE.format(uid) in row.merged_text
+    assert row.source_point_ids == ["pt-S"]
 
 
-def test_structure_hit_block_section_id_is_structure_point() -> None:
-    structure = "header"
-    with patch(_PATCH_SPLITS, return_value=[]):
-        _, source_ids = _build_structure_hit_block(
-            structure, "pt-S", [], _stub_qdrant(), "col",
-            max_table_chars=1000,
-            max_merged_chars=5000,
-        )
-    assert source_ids == ["pt-S"]
-
-
-# --- _build_table_hit_block ---
-
-
-def test_table_hit_block_hit_always_included() -> None:
-    """Hit chunk must appear in result even when budget is tiny."""
+def test_build_merged_section_no_budget_includes_all_splits() -> None:
     uid = "uid-A"
-    splits = [("p1", "a" * 200), ("p2", "b" * 200), ("p3", "c" * 200)]
-    structure = f"S\n{TABLE_PLACEHOLDER_TEMPLATE.format(uid)}"
+    structure = TABLE_PLACEHOLDER_TEMPLATE.format(uid)
+    splits = [
+        _table_split(0, "p0", "| h |", "| 1 |"),
+        _table_split(1, "p1", "| h |", "| 2 |"),
+    ]
 
-    with patch(_PATCH_SPLITS, return_value=splits):
-        text, source_ids = _build_table_hit_block(
-            "p2", "b" * 200, uid,
-            structure, "pt-S", [uid],
-            _stub_qdrant(), "col",
-            max_table_chars=500,
-            max_merged_chars=300,  # tiny budget
+    with (
+        patch(_PATCH_STRUCTURE, return_value=(structure, [uid], [])),
+        patch(_PATCH_MANDATORY, return_value=[(uid, 0, "p0", splits[0][2])]),
+        patch(_PATCH_SPLITS, return_value=splits),
+    ):
+        row = build_merged_section(
+            "pt-S", ["p0"], _stub_qdrant(), "col",
+            max_table_chars=0,
+            max_merged_chars=None,
         )
 
-    assert "b" * 200 in text
-    assert "p2" in source_ids
-
-
-def test_table_hit_block_expands_neighbors() -> None:
-    uid = "uid-A"
-    splits = [("p1", "AAA"), ("p2", "BBB"), ("p3", "CCC"), ("p4", "DDD"), ("p5", "EEE")]
-    structure = f"S\n{TABLE_PLACEHOLDER_TEMPLATE.format(uid)}"
-
-    with patch(_PATCH_SPLITS, return_value=splits):
-        text, source_ids = _build_table_hit_block(
-            "p3", "CCC", uid,
-            structure, "pt-S", [uid],
-            _stub_qdrant(), "col",
-            max_table_chars=5000,
-            max_merged_chars=5000,
-        )
-
-    # All neighbors should fit in a generous budget
-    for content in ["AAA", "BBB", "CCC", "DDD", "EEE"]:
-        assert content in text
-    assert set(["p1", "p2", "p3", "p4", "p5"]).issubset(set(source_ids))
-
-
-def test_table_hit_block_document_order_preserved() -> None:
-    """Splits in the window must appear in document order (sorted by point_id)."""
-    uid = "uid-A"
-    # p1 < p3 < p5 by string sort
-    splits = [("p1", "first"), ("p3", "hit"), ("p5", "last")]
-    structure = f"{TABLE_PLACEHOLDER_TEMPLATE.format(uid)}"
-
-    with patch(_PATCH_SPLITS, return_value=splits):
-        text, _ = _build_table_hit_block(
-            "p3", "hit", uid,
-            structure, "pt-S", [uid],
-            _stub_qdrant(), "col",
-            max_table_chars=5000,
-            max_merged_chars=5000,
-        )
-
-    assert text.index("first") < text.index("hit") < text.index("last")
-
-
-def test_table_hit_block_adds_other_tables_if_budget() -> None:
-    uid_hit = "uid-A"
-    uid_other = "uid-B"
-    structure = (
-        f"{TABLE_PLACEHOLDER_TEMPLATE.format(uid_hit)}\n"
-        f"{TABLE_PLACEHOLDER_TEMPLATE.format(uid_other)}"
-    )
-
-    def _fake_splits(qdrant, col, uid):
-        if uid == uid_hit:
-            return [("pa", "HIT")]
-        return [("pb", "OTHER")]
-
-    with patch(_PATCH_SPLITS, side_effect=_fake_splits):
-        text, source_ids = _build_table_hit_block(
-            "pa", "HIT", uid_hit,
-            structure, "pt-S", [uid_hit, uid_other],
-            _stub_qdrant(), "col",
-            max_table_chars=5000,
-            max_merged_chars=5000,
-        )
-
-    assert "HIT" in text
-    assert "OTHER" in text
-    assert "pb" in source_ids
-
-
-def test_table_hit_block_fallback_when_hit_not_in_scroll() -> None:
-    """If hit point id is not found in the scroll results, the hit itself is still included."""
-    uid = "uid-A"
-    splits = [("p99", "other")]  # hit not in this list
-    structure = f"{TABLE_PLACEHOLDER_TEMPLATE.format(uid)}"
-
-    with patch(_PATCH_SPLITS, return_value=splits):
-        text, source_ids = _build_table_hit_block(
-            "p-missing", "FALLBACK", uid,
-            structure, "pt-S", [uid],
-            _stub_qdrant(), "col",
-            max_table_chars=5000,
-            max_merged_chars=5000,
-        )
-
-    assert "FALLBACK" in text
-    assert "p-missing" in source_ids
+    assert "| 1 |" in row.merged_text
+    assert "| 2 |" in row.merged_text
+    assert set(row.source_point_ids) == {"pt-S", "p0", "p1"}
