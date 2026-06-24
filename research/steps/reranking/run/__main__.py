@@ -13,6 +13,7 @@ from pathlib import Path
 
 from infra.config import get_config_and_env
 from infra.config.loader import config_logger
+from infra.qdrant import get_qdrant_client
 from research.datasets.access import load_class_attribute_sets, load_examples_manifest
 from research.steps.attribute_grouping.domain.models import (
     AttributeGroups,
@@ -74,6 +75,7 @@ def _load_attribute_groups() -> tuple[AttributeGroups, str]:
 
 def main() -> None:
     config = get_config_and_env()
+    qdrant = get_qdrant_client(config)
     source_files = [SourceFile.model_validate(e) for e in load_examples_manifest()]
     priority_by_filename = {sf.pdf_filename: sf.file_priority for sf in source_files}
 
@@ -103,6 +105,7 @@ def main() -> None:
             for hit in result.chunks
         }
         execution_variant = _execution_variant_for_eos(by_eos_id[eos_id])
+        collection_name = config["QDRANT_COLLECTION_TEMPLATE"].format(eos_id=eos_id)
 
         logger.info(
             "[%d/%d] eos_id=%s  attrs=%d  execution_variant=%s",
@@ -117,6 +120,8 @@ def main() -> None:
             attr_set,
             config,
             attr_groups,
+            qdrant=qdrant,
+            collection_name=collection_name,
             priority_by_point_id=priority_by_point_id,
             execution_variant=execution_variant,
         )
