@@ -7,6 +7,13 @@ from research.steps.chunking.domain.models import (
 )
 
 
+def test_table_chunk_metadata_has_table_chunk_index_field() -> None:
+    fields = TableChunkMetadata.model_fields
+    assert "table_chunk_index" in fields
+    meta = TableChunkMetadata(table_uid="t1", table_chunk_index=0)
+    assert meta.table_chunk_index == 0
+
+
 def test_chunk_accepts_text_alias() -> None:
     chunk = Chunk.model_validate(
         {
@@ -31,7 +38,7 @@ def test_chunked_document_roundtrip() -> None:
             Chunk(
                 chunk_index=1,
                 content="| a | b |\n| --- | --- |\n| 1 | 2 |",
-                metadata=TableChunkMetadata(table_uid="t1"),
+                metadata=TableChunkMetadata(table_uid="t1", table_chunk_index=0),
             ),
         ]
     )

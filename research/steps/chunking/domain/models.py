@@ -50,6 +50,7 @@ class TableChunkMetadata(ChunkMetadataBase):
 
     chunk_type: Literal["table"] = ChunkMetadataBase.CHUNK_TYPE_TABLE
     table_uid: str = Field(description="Table unique identifier")
+    table_chunk_index: int = Field(description="Zero-based index of this split within its table")
 
 
 ChunkMetadata = Annotated[

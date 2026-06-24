@@ -153,13 +153,14 @@ class ChunkWalkerState:
         for uid in uids:
             markdown = table_markdown_by_uid.get(uid, "")
             parts = split_table_markdown(markdown, self.max_chunk_tokens, self.token_count_fn)
-            for content in parts:
+            for table_chunk_index, content in enumerate(parts):
                 self.chunks.append(
                     Chunk(
                         chunk_index=self.chunk_index,
                         content=content,
                         metadata=TableChunkMetadata(
                             table_uid=uid,
+                            table_chunk_index=table_chunk_index,
                             header_path=header_path,
                             file_name=self.file_name,
                         ),
