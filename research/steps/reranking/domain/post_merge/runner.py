@@ -17,9 +17,9 @@ def rebuild_grouped_chunks(
     updated_groups: list[GroupedChunks] = []
 
     for group in grouped_result.groups:
-        section_table_ids: dict[str, set[str]] = defaultdict(set)
-        section_order: list[str] = []
-        original_by_section: dict[str, RerankChunk] = {}
+        section_table_ids: dict[int, set[int]] = defaultdict(set)
+        section_order: list[int] = []
+        original_by_section: dict[int, RerankChunk] = {}
 
         for chunk in group.grouped_chunks:
             if chunk.section_id not in original_by_section:

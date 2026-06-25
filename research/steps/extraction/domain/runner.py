@@ -63,7 +63,7 @@ def _extract_group(
     llm: Any,
     callbacks: list[Any],
     execution_variant: str | None,
-    priority_by_point_id: dict[str, int],
+    priority_by_point_id: dict[int, int],
 ) -> list[ExtractedAttributeItem]:
     attrs = attr_set.attributes
 
@@ -203,7 +203,7 @@ def run_extraction(
     attr_set: ClassAttributeSet,
     config: dict[str, Any],
     *,
-    priority_by_point_id: dict[str, int],
+    priority_by_point_id: dict[int, int],
     execution_variant: str | None = None,
 ) -> ExtractedAttributesDocument:
     extraction_cfg = config["EXTRACTION"]

@@ -50,8 +50,10 @@ def index_chunks(
 
     sparse_vectors = embed_sparse_documents(enriched)
     points = [
-        build_point(chunk, dense_vector, sparse_vector)
-        for chunk, dense_vector, sparse_vector in zip(items, dense_vectors, sparse_vectors)
+        build_point(chunk, dense_vector, sparse_vector, point_id=point_id)
+        for point_id, (chunk, dense_vector, sparse_vector) in enumerate(
+            zip(items, dense_vectors, sparse_vectors)
+        )
     ]
     upsert_points(qdrant, collection_name, points)
     logger.info("Upserted %d points to collection %s", len(points), collection_name)

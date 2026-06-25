@@ -20,7 +20,10 @@ Payload на точку:
 | Поле | Источник |
 |---|---|
 | `content` | `chunk.content` (без prefix для embedding) |
+| `document_chunk_index` | `chunk.document_chunk_index` (индекс внутри PDF) |
 | `metadata` | поля `chunk.metadata` (`file_name`, `header_path`, …) |
+
+Point id — глобальный порядковый индекс `0…N-1` в коллекции `eos_id` (порядок PDF из манифеста, затем document order внутри каждого файла).
 
 `eos_id` задаётся коллекцией; `file_priority` и прочие поля манифеста — join при retrieval по `file_name`.
 

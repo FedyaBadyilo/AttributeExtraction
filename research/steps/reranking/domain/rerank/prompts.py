@@ -97,7 +97,7 @@ def build_user_prompt(
     execution_variant: str | None,
     extraction_hint: str | None = None,
     *,
-    priority_by_point_id: dict[str, int],
+    priority_by_point_id: dict[int, int],
 ) -> str:
     unit_block = ""
     if unit_enum_list:

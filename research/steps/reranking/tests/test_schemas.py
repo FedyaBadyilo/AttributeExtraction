@@ -7,14 +7,14 @@ from research.steps.reranking.domain.rerank.schemas import (
 from research.steps.retrieval.domain.models import MergedChunk
 
 
-def _merged_chunk(merged_chunk_id: str) -> MergedChunk:
+def _merged_chunk(merged_chunk_id: str, *, point_id: int = 1) -> MergedChunk:
     return MergedChunk(
         merged_chunk_id=merged_chunk_id,
-        source_point_ids=[merged_chunk_id],
-        display_point_id=merged_chunk_id,
+        source_point_ids=[point_id],
+        display_point_id=point_id,
         content=f"content-{merged_chunk_id}",
         header_path=["H1"],
-        section_id=merged_chunk_id,
+        section_id=point_id,
     )
 
 

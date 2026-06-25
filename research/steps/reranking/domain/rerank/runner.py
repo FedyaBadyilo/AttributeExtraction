@@ -51,7 +51,7 @@ def rerank_merged_contexts(
     attr_set: ClassAttributeSet,
     config: dict[str, Any],
     *,
-    priority_by_point_id: dict[str, int],
+    priority_by_point_id: dict[int, int],
     execution_variant: str | None = None,
 ) -> list[RerankAttribute]:
     """

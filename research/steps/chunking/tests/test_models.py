@@ -14,15 +14,16 @@ def test_table_chunk_metadata_has_table_chunk_index_field() -> None:
     assert meta.table_chunk_index == 0
 
 
-def test_chunk_accepts_text_alias() -> None:
+def test_chunk_accepts_content_field() -> None:
     chunk = Chunk.model_validate(
         {
-            "chunk_index": 0,
-            "text": "body",
+            "document_chunk_index": 0,
+            "content": "body",
             "metadata": {"chunk_type": "structure"},
         }
     )
     assert chunk.content == "body"
+    assert chunk.document_chunk_index == 0
 
 
 def test_chunked_document_roundtrip() -> None:
@@ -31,12 +32,12 @@ def test_chunked_document_roundtrip() -> None:
         pdf_filename="example.pdf",
         chunks=[
             Chunk(
-                chunk_index=0,
+                document_chunk_index=0,
                 content="section",
                 metadata=StructureChunkMetadata(header_path=["Раздел 1"]),
             ),
             Chunk(
-                chunk_index=1,
+                document_chunk_index=1,
                 content="| a | b |\n| --- | --- |\n| 1 | 2 |",
                 metadata=TableChunkMetadata(table_uid="t1", table_chunk_index=0),
             ),

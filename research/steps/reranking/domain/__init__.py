@@ -20,7 +20,7 @@ def run_reranking(
     *,
     qdrant: QdrantClient,
     collection_name: str,
-    priority_by_point_id: dict[str, int],
+    priority_by_point_id: dict[int, int],
     execution_variant: str | None = None,
 ) -> GroupedContextResult:
     rerank_attrs = rerank_merged_contexts(

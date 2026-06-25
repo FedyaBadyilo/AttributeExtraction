@@ -90,7 +90,7 @@ class ChunkWalkerState:
         self.page_numbers: list[int] = []
         self.header_path: list[str] = []
         self._path_snapshot: list[str] = [ROOT_HEADER_LABEL]
-        self.chunk_index = 0
+        self.document_chunk_index = 0
         self.chunks: list[Chunk] = []
         self.max_chunk_tokens = max_chunk_tokens
         self.min_chunk_tokens = min_chunk_tokens
@@ -117,7 +117,7 @@ class ChunkWalkerState:
         if self.token_count_fn(combined) <= self.max_chunk_tokens:
             self.chunks.append(
                 Chunk(
-                    chunk_index=self.chunk_index,
+                    document_chunk_index=self.document_chunk_index,
                     content=combined,
                     metadata=StructureChunkMetadata(
                         page_numbers=page_numbers,
@@ -127,12 +127,12 @@ class ChunkWalkerState:
                     ),
                 )
             )
-            self.chunk_index += 1
+            self.document_chunk_index += 1
         else:
             for part in split_structure_text(combined, self.max_chunk_tokens, self.token_count_fn):
                 self.chunks.append(
                     Chunk(
-                        chunk_index=self.chunk_index,
+                        document_chunk_index=self.document_chunk_index,
                         content=part,
                         metadata=StructureChunkMetadata(
                             page_numbers=page_numbers,
@@ -142,7 +142,7 @@ class ChunkWalkerState:
                         ),
                     )
                 )
-                self.chunk_index += 1
+                self.document_chunk_index += 1
         self.text_buffer.clear()
         self.page_numbers.clear()
 
@@ -156,7 +156,7 @@ class ChunkWalkerState:
             for table_chunk_index, content in enumerate(parts):
                 self.chunks.append(
                     Chunk(
-                        chunk_index=self.chunk_index,
+                        document_chunk_index=self.document_chunk_index,
                         content=content,
                         metadata=TableChunkMetadata(
                             table_uid=uid,
@@ -166,7 +166,7 @@ class ChunkWalkerState:
                         ),
                     )
                 )
-                self.chunk_index += 1
+                self.document_chunk_index += 1
 
 
 def _walk(

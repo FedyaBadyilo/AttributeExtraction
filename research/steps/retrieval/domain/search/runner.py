@@ -73,7 +73,7 @@ def _hybrid_search(
             payload = ChunkPayload.model_validate(point.payload)
             hits.append(
                 ChunkHit(
-                    id=str(point.id),
+                    id=int(point.id),
                     score=point.score,
                     payload=payload,
                 )

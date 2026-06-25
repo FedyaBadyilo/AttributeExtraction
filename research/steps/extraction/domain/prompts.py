@@ -98,7 +98,7 @@ def _build_attribute_block(index: int, attribute: ClassAttribute) -> str:
 def _format_context(
     chunks: list[RerankChunk],
     *,
-    priority_by_point_id: dict[str, int],
+    priority_by_point_id: dict[int, int],
 ) -> str:
     parts: list[str] = []
     for i, chunk in enumerate(chunks, start=1):

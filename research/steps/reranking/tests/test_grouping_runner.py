@@ -13,31 +13,35 @@ from research.steps.reranking.domain.grouping.runner import (
 from research.steps.reranking.domain.models import RerankAttribute, RerankChunk
 
 
-def _chunk(chunk_id: str, source_ids: list[str] | None = None) -> MergedChunk:
+def _chunk(chunk_id: str, source_ids: list[int] | None = None, *, point_id: int = 0) -> MergedChunk:
+    pid = point_id if source_ids is None else source_ids[0]
     return MergedChunk(
         merged_chunk_id=chunk_id,
-        source_point_ids=source_ids or [chunk_id],
-        display_point_id=chunk_id,
+        source_point_ids=source_ids or [pid],
+        display_point_id=pid,
         content=f"content-{chunk_id}",
         header_path=[],
-        section_id=chunk_id,
+        section_id=pid,
     )
 
 
 def _rerank_chunk(
     chunk_id: str,
     score: float,
-    source_ids: list[str] | None = None,
-    section_id: str | None = None,
+    source_ids: list[int] | None = None,
+    *,
+    section_id: int | None = None,
+    point_id: int = 0,
 ) -> RerankChunk:
+    pid = section_id if section_id is not None else point_id
     return RerankChunk(
         merged_chunk_id=chunk_id,
-        source_point_ids=source_ids or [chunk_id],
-        display_point_id=chunk_id,
+        source_point_ids=source_ids or [pid],
+        display_point_id=pid,
         content=f"content-{chunk_id}",
         header_path=[],
         rerank_score=score,
-        section_id=section_id or chunk_id,
+        section_id=pid,
     )
 
 
@@ -63,30 +67,30 @@ def test_attr_to_source_point_ids_union_across_blocks() -> None:
         RerankAttribute(
             attribute_id="a1",
             rerank_chunks=[
-                _rerank_chunk("c1", 0.9, source_ids=["pt-S1", "pt-A-001", "pt-A-002"]),
-                _rerank_chunk("c2", 0.5, source_ids=["pt-S2", "pt-B-010"]),
+                _rerank_chunk("c1", 0.9, source_ids=[10, 100, 101]),
+                _rerank_chunk("c2", 0.5, source_ids=[11, 110]),
             ],
         )
     ]
     result = _attr_to_source_point_ids(rerank)
-    assert result["a1"] == frozenset({"pt-S1", "pt-A-001", "pt-A-002", "pt-S2", "pt-B-010"})
+    assert result["a1"] == frozenset({10, 100, 101, 11, 110})
 
 
 def test_attr_to_source_point_ids_two_attrs_overlapping() -> None:
     rerank = [
         RerankAttribute(
             attribute_id="a1",
-            rerank_chunks=[_rerank_chunk("c1", 0.9, source_ids=["pt-S", "pt-A-001", "pt-A-002"])],
+            rerank_chunks=[_rerank_chunk("c1", 0.9, source_ids=[10, 100, 101])],
         ),
         RerankAttribute(
             attribute_id="a2",
-            rerank_chunks=[_rerank_chunk("c2", 0.7, source_ids=["pt-S", "pt-A-002", "pt-A-003"])],
+            rerank_chunks=[_rerank_chunk("c2", 0.7, source_ids=[10, 101, 102])],
         ),
     ]
     result = _attr_to_source_point_ids(rerank)
     overlap = result["a1"] & result["a2"]
-    assert "pt-S" in overlap
-    assert "pt-A-002" in overlap
+    assert 10 in overlap
+    assert 101 in overlap
 
 
 # --- build_grouped_context_result ---
@@ -94,7 +98,7 @@ def test_attr_to_source_point_ids_two_attrs_overlapping() -> None:
 
 def test_grouped_chunks_dedup_by_merged_chunk_id() -> None:
     """Same block appearing in two attrs appears once in grouped_chunks."""
-    shared_source = ["pt-S", "pt-A-001"]
+    shared_source = [10, 100]
     rerank = [
         RerankAttribute(
             attribute_id="a1",
@@ -121,15 +125,15 @@ def test_grouped_chunks_source_point_ids_drive_jaccard() -> None:
     rerank = [
         RerankAttribute(
             attribute_id="a1",
-            rerank_chunks=[_rerank_chunk("c1", 0.9, source_ids=["pt-S1", "pt-A-010"])],
+            rerank_chunks=[_rerank_chunk("c1", 0.9, source_ids=[10, 100])],
         ),
         RerankAttribute(
             attribute_id="a2",
-            rerank_chunks=[_rerank_chunk("c2", 0.8, source_ids=["pt-S1", "pt-A-010"])],
+            rerank_chunks=[_rerank_chunk("c2", 0.8, source_ids=[10, 100])],
         ),
         RerankAttribute(
             attribute_id="a3",
-            rerank_chunks=[_rerank_chunk("c3", 0.7, source_ids=["pt-S9", "pt-Z-001"])],
+            rerank_chunks=[_rerank_chunk("c3", 0.7, source_ids=[90, 900])],
         ),
     ]
     # plan groups: a1,a2 together; a3 alone
@@ -146,18 +150,18 @@ def test_grouped_chunks_source_point_ids_drive_jaccard() -> None:
 
 def test_grouped_chunks_different_windows_same_section_both_appear() -> None:
     """Variant B: two blocks from same section, different windows → both in grouped context."""
-    section_id = "pt-S"
+    section_id = 10
     rerank = [
         RerankAttribute(
             attribute_id="a1",
             rerank_chunks=[
-                _rerank_chunk("c1", 0.9, source_ids=[section_id, "pt-A-001", "pt-A-002"], section_id=section_id),
+                _rerank_chunk("c1", 0.9, source_ids=[section_id, 100, 101], section_id=section_id),
             ],
         ),
         RerankAttribute(
             attribute_id="a2",
             rerank_chunks=[
-                _rerank_chunk("c2", 0.8, source_ids=[section_id, "pt-A-076", "pt-A-077"], section_id=section_id),
+                _rerank_chunk("c2", 0.8, source_ids=[section_id, 176, 177], section_id=section_id),
             ],
         ),
     ]
@@ -175,7 +179,7 @@ def test_grouped_chunks_different_windows_same_section_both_appear() -> None:
 
 def test_grouped_chunks_max_rerank_score_across_attrs() -> None:
     """Shared block gets max(score_a1, score_a2) as its group score."""
-    source = ["pt-S", "pt-A-001"]
+    source = [10, 100]
     rerank = [
         RerankAttribute(
             attribute_id="a1",
@@ -204,12 +208,12 @@ def test_grouped_chunks_no_double_serialization_of_content() -> None:
             rerank_chunks=[
                 RerankChunk(
                     merged_chunk_id="c1",
-                    source_point_ids=["p1"],
-                    display_point_id="c1",
+                    source_point_ids=[1],
+                    display_point_id=1,
                     content=large_content,
                     header_path=[],
                     rerank_score=0.7,
-                    section_id="c1",
+                    section_id=1,
                 )
             ],
         )
@@ -220,4 +224,4 @@ def test_grouped_chunks_no_double_serialization_of_content() -> None:
         _config(),
         _attr_groups([["a1"]]),
     )
-    assert result.groups[0].grouped_chunks[0].content == large_content
+    assert result.groups[0].grouped_chunks[0].content is large_content

@@ -6,7 +6,7 @@ Each chunk is either structure (merged header/list/body text) or table (one tabl
 
 from typing import Annotated, ClassVar, Literal, Union
 
-from pydantic import AliasChoices, BaseModel, Field
+from pydantic import BaseModel, Field
 
 ROOT_HEADER_LABEL = "Титульный лист"
 
@@ -62,10 +62,11 @@ ChunkMetadata = Annotated[
 class Chunk(BaseModel):
     """One chunk in document order: structure text or a single table markdown."""
 
-    chunk_index: int = Field(description="Zero-based index of the chunk")
+    document_chunk_index: int = Field(
+        description="Zero-based index of the chunk within its source PDF (ChunkedDocument order)",
+    )
     content: str = Field(
         description="Chunk content: merged structure text or table markdown",
-        validation_alias=AliasChoices("content", "text"),
     )
     metadata: ChunkMetadata
 

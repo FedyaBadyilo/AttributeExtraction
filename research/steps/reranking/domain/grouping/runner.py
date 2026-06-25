@@ -24,7 +24,7 @@ def _merged_chunk_bodies_by_id(rerank_list: list[RerankAttribute]) -> dict[str, 
     return out
 
 
-def _attr_to_source_point_ids(rerank_list: list[RerankAttribute]) -> dict[str, frozenset[str]]:
+def _attr_to_source_point_ids(rerank_list: list[RerankAttribute]) -> dict[str, frozenset[int]]:
     """Union of all source_point_ids across all blocks of each attribute.
 
     Used for Jaccard: two attributes with overlapping Qdrant point IDs look at the

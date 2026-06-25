@@ -44,8 +44,8 @@ def _attr_set(attr_id: str = "attr1") -> ClassAttributeSet:
     )
 
 
-def _merged_chunk(merged_chunk_id: str, display_point_id: str | None = None) -> MergedChunk:
-    dp = display_point_id or merged_chunk_id
+def _merged_chunk(merged_chunk_id: str, display_point_id: int | None = None) -> MergedChunk:
+    dp = display_point_id if display_point_id is not None else 1
     return MergedChunk(
         merged_chunk_id=merged_chunk_id,
         source_point_ids=[dp],

@@ -22,18 +22,12 @@ logger = logging.getLogger(__name__)
 SCROLL_PAGE_SIZE = 100
 TABLE_GAP_MARKER = "| ... |"
 
-IndexedSplit = tuple[int, str, str]
+IndexedSplit = tuple[int, int, str]
 
 
-def _point_id_str(point: Any) -> str:
-    if point.id is None:
-        raise ValueError("Qdrant point is missing id")
-    return str(point.id)
-
-
-def compute_merged_chunk_id(source_point_ids: list[str]) -> str:
+def compute_merged_chunk_id(source_point_ids: list[int]) -> str:
     """Stable id from sorted Qdrant point ids."""
-    payload = ",".join(sorted(set(source_point_ids)))
+    payload = ",".join(str(point_id) for point_id in sorted(set(source_point_ids)))
     return hashlib.sha256(payload.encode()).hexdigest()
 
 
@@ -46,7 +40,13 @@ def _strip_table_header(content: str) -> str:
     return content
 
 
-def _join_splits_with_header_dedup(indexed_splits: list[IndexedSplit]) -> tuple[str, list[str]]:
+def _point_id(point: Any) -> int:
+    if point.id is None:
+        raise ValueError("Qdrant point is missing id")
+    return int(point.id)
+
+
+def _join_splits_with_header_dedup(indexed_splits: list[IndexedSplit]) -> tuple[str, list[int]]:
     """Join table splits with header dedup and gap markers between non-adjacent clusters."""
     if not indexed_splits:
         return "", []
@@ -60,7 +60,7 @@ def _join_splits_with_header_dedup(indexed_splits: list[IndexedSplit]) -> tuple[
             clusters.append([split])
 
     parts: list[str] = []
-    point_ids: list[str] = []
+    point_ids: list[int] = []
     for cluster_i, cluster in enumerate(clusters):
         if cluster_i > 0:
             parts.append(TABLE_GAP_MARKER)
@@ -116,7 +116,7 @@ def _get_table_splits_sorted(
     return [
         (
             ChunkPayload.model_validate(p.payload).metadata.table_chunk_index,
-            _point_id_str(p),
+            _point_id(p),
             ChunkPayload.model_validate(p.payload).content,
         )
         for p in sorted_points
@@ -124,11 +124,11 @@ def _get_table_splits_sorted(
 
 
 def _take_table_head(
-    splits: list[tuple[str, str]],
+    splits: list[tuple[int, str]],
     max_chars: int,
-) -> tuple[list[str], str]:
+) -> tuple[list[int], str]:
     """Take splits from the start of a table up to max_chars."""
-    included_ids: list[str] = []
+    included_ids: list[int] = []
     included_parts: list[str] = []
     total = 0
     for point_id, content in splits:
@@ -144,8 +144,8 @@ def _take_table_head(
 def _fetch_mandatory_table_chunks(
     qdrant: QdrantClient,
     collection_name: str,
-    point_ids: list[str],
-) -> list[tuple[str, int, str, str]]:
+    point_ids: list[int],
+) -> list[tuple[str, int, int, str]]:
     """Fetch table chunks by point ids. Returns (table_uid, table_chunk_index, point_id, content)."""
     if not point_ids:
         return []
@@ -154,7 +154,7 @@ def _fetch_mandatory_table_chunks(
         ids=point_ids,
         with_payload=True,
     )
-    result: list[tuple[str, int, str, str]] = []
+    result: list[tuple[str, int, int, str]] = []
     for point in points:
         payload = ChunkPayload.model_validate(point.payload)
         metadata = payload.metadata
@@ -165,7 +165,7 @@ def _fetch_mandatory_table_chunks(
             (
                 table_metadata.table_uid,
                 table_metadata.table_chunk_index,
-                _point_id_str(point),
+                _point_id(point),
                 payload.content,
             )
         )
@@ -175,7 +175,7 @@ def _fetch_mandatory_table_chunks(
 def _get_structure_chunk(
     qdrant: QdrantClient,
     collection_name: str,
-    section_id: str,
+    section_id: int,
 ) -> tuple[str, list[str], list[str]]:
     """Fetch structure chunk by section_id (structure point id)."""
     points = qdrant.retrieve(
@@ -199,7 +199,7 @@ def _get_structure_by_table_uid(
     qdrant: QdrantClient,
     collection_name: str,
     table_uid: str,
-) -> tuple[str, str, list[str], list[str]]:
+) -> tuple[int | None, str, list[str], list[str]]:
     """Find structure chunk referencing table_uid."""
     scroll_filter = qdrant_models.Filter(
         must=[
@@ -221,9 +221,9 @@ def _get_structure_by_table_uid(
     )
     if not points:
         logger.warning("Structure chunk not found for table_uid=%s", table_uid)
-        return ("", "", [], [])
+        return (None, "", [], [])
     point = points[0]
-    structure_point_id = _point_id_str(point)
+    structure_point_id = _point_id(point)
     typed_payload = ChunkPayload.model_validate(point.payload)
     return (
         structure_point_id,
@@ -289,16 +289,16 @@ def _select_expanded_table_splits(
 class MergedChunkRow(BaseModel):
     """One merged row from retrieval hits."""
 
-    display_point_id: str
+    display_point_id: int
     merged_text: str
     header_path: list[str]
-    source_point_ids: list[str]
-    section_id: str
+    source_point_ids: list[int]
+    section_id: int
 
 
 def build_merged_section(
-    section_id: str,
-    mandatory_table_point_ids: list[str],
+    section_id: int,
+    mandatory_table_point_ids: list[int],
     qdrant: QdrantClient,
     collection_name: str,
     *,
@@ -315,7 +315,7 @@ def build_merged_section(
         mandatory_by_uid[table_uid].append((table_chunk_index, point_id, content))
 
     merged = structure_content
-    source_ids: list[str] = [section_id]
+    source_ids: list[int] = [section_id]
 
     for uid in table_uids:
         placeholder = TABLE_PLACEHOLDER_TEMPLATE.format(uid)
@@ -367,7 +367,7 @@ def get_merged_chunks_for_attribute(
     max_merged_chars_table: int,
 ) -> list[MergedChunkRow]:
     """Build one merged block per section from search hits."""
-    sections: dict[str, list[ChunkHit]] = defaultdict(list)
+    sections: dict[int, list[ChunkHit]] = defaultdict(list)
     for chunk in chunks:
         metadata = chunk.payload.metadata
         if metadata.chunk_type == ChunkMetadataBase.CHUNK_TYPE_STRUCTURE:
@@ -376,7 +376,7 @@ def get_merged_chunks_for_attribute(
             section_id, _, _, _ = _get_structure_by_table_uid(
                 qdrant, collection_name, metadata.table_uid
             )
-            if not section_id:
+            if section_id is None:
                 continue
         else:
             continue

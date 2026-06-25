@@ -14,8 +14,8 @@ _PATCH_BUILD = "research.steps.reranking.domain.post_merge.runner.build_merged_s
 def _rerank_chunk(
     *,
     merged_chunk_id: str,
-    section_id: str,
-    source_point_ids: list[str],
+    section_id: int,
+    source_point_ids: list[int],
     rerank_score: float,
 ) -> RerankChunk:
     return RerankChunk(
@@ -30,7 +30,7 @@ def _rerank_chunk(
 
 
 def test_rebuild_grouped_chunks_unions_table_point_ids() -> None:
-    section_id = "pt-S"
+    section_id = 10
     grouped = GroupedContextResult(
         groups=[
             GroupedChunks(
@@ -39,13 +39,13 @@ def test_rebuild_grouped_chunks_unions_table_point_ids() -> None:
                     _rerank_chunk(
                         merged_chunk_id="c1",
                         section_id=section_id,
-                        source_point_ids=[section_id, "p1", "p2"],
+                        source_point_ids=[section_id, 1, 2],
                         rerank_score=0.8,
                     ),
                     _rerank_chunk(
                         merged_chunk_id="c2",
                         section_id=section_id,
-                        source_point_ids=[section_id, "p2", "p3"],
+                        source_point_ids=[section_id, 2, 3],
                         rerank_score=0.6,
                     ),
                 ],
@@ -57,9 +57,9 @@ def test_rebuild_grouped_chunks_unions_table_point_ids() -> None:
         ],
     )
 
-    def _fake_build(sec_id: str, table_ids: list[str], qdrant, collection_name, **kwargs) -> MergedChunkRow:
+    def _fake_build(sec_id: int, table_ids: list[int], qdrant, collection_name, **kwargs) -> MergedChunkRow:
         assert sec_id == section_id
-        assert set(table_ids) == {"p1", "p2", "p3"}
+        assert set(table_ids) == {1, 2, 3}
         return MergedChunkRow(
             display_point_id=section_id,
             merged_text="rebuilt-content",
@@ -75,11 +75,11 @@ def test_rebuild_grouped_chunks_unions_table_point_ids() -> None:
     assert len(result.groups[0].grouped_chunks) == 1
     rebuilt = result.groups[0].grouped_chunks[0]
     assert rebuilt.content == "rebuilt-content"
-    assert set(rebuilt.source_point_ids) == {section_id, "p1", "p2", "p3"}
+    assert set(rebuilt.source_point_ids) == {section_id, 1, 2, 3}
 
 
 def test_rebuild_grouped_chunks_preserves_rerank_score_from_original() -> None:
-    section_id = "pt-S"
+    section_id = 10
     grouped = GroupedContextResult(
         groups=[
             GroupedChunks(
@@ -88,7 +88,7 @@ def test_rebuild_grouped_chunks_preserves_rerank_score_from_original() -> None:
                     _rerank_chunk(
                         merged_chunk_id="c1",
                         section_id=section_id,
-                        source_point_ids=[section_id, "p1"],
+                        source_point_ids=[section_id, 1],
                         rerank_score=0.95,
                     ),
                 ],
@@ -103,7 +103,7 @@ def test_rebuild_grouped_chunks_preserves_rerank_score_from_original() -> None:
             display_point_id=section_id,
             merged_text="new",
             header_path=[],
-            source_point_ids=[section_id, "p1"],
+            source_point_ids=[section_id, 1],
             section_id=section_id,
         ),
     ):

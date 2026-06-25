@@ -23,7 +23,7 @@ def _stub_qdrant() -> MagicMock:
     return MagicMock()
 
 
-def _table_split(index: int, point_id: str, header: str, rows: str) -> tuple[int, str, str]:
+def _table_split(index: int, point_id: int, header: str, rows: str) -> tuple[int, int, str]:
     content = f"{header}\n| --- | --- |\n{rows}"
     return (index, point_id, content)
 
@@ -46,33 +46,33 @@ def test_strip_table_header_no_separator_returns_as_is() -> None:
 
 def test_join_splits_adjacent_cluster_keeps_one_header() -> None:
     splits = [
-        _table_split(0, "p0", "| h1 | h2 |", "| 1 | 2 |"),
-        _table_split(1, "p1", "| h1 | h2 |", "| 3 | 4 |"),
+        _table_split(0, 0, "| h1 | h2 |", "| 1 | 2 |"),
+        _table_split(1, 1, "| h1 | h2 |", "| 3 | 4 |"),
     ]
     text, ids = _join_splits_with_header_dedup(splits)
     assert text.count("| --- | --- |") == 1
     assert "| 1 | 2 |" in text
     assert "| 3 | 4 |" in text
     assert TABLE_GAP_MARKER not in text
-    assert ids == ["p0", "p1"]
+    assert ids == [0, 1]
 
 
 def test_join_splits_non_adjacent_clusters_insert_gap_marker() -> None:
     splits = [
-        _table_split(0, "p0", "| h1 | h2 |", "| 1 | 2 |"),
-        _table_split(2, "p2", "| h1 | h2 |", "| 5 | 6 |"),
+        _table_split(0, 0, "| h1 | h2 |", "| 1 | 2 |"),
+        _table_split(2, 2, "| h1 | h2 |", "| 5 | 6 |"),
     ]
     text, ids = _join_splits_with_header_dedup(splits)
     assert TABLE_GAP_MARKER in text
     assert text.index("| 1 | 2 |") < text.index(TABLE_GAP_MARKER) < text.index("| 5 | 6 |")
-    assert ids == ["p0", "p2"]
+    assert ids == [0, 2]
 
 
 def test_join_splits_three_clusters_two_gaps() -> None:
     splits = [
-        _table_split(0, "p0", "| h |", "| a |"),
-        _table_split(2, "p2", "| h |", "| b |"),
-        _table_split(5, "p5", "| h |", "| c |"),
+        _table_split(0, 0, "| h |", "| a |"),
+        _table_split(2, 2, "| h |", "| b |"),
+        _table_split(5, 5, "| h |", "| c |"),
     ]
     text, _ = _join_splits_with_header_dedup(splits)
     assert text.count(TABLE_GAP_MARKER) == 2
@@ -82,16 +82,16 @@ def test_join_splits_three_clusters_two_gaps() -> None:
 
 
 def test_take_table_head_all_fit() -> None:
-    splits = [("p1", "aaa"), ("p2", "bbb"), ("p3", "ccc")]
+    splits = [(1, "aaa"), (2, "bbb"), (3, "ccc")]
     ids, content = _take_table_head(splits, max_chars=100)
-    assert ids == ["p1", "p2", "p3"]
+    assert ids == [1, 2, 3]
     assert content == "aaa\nbbb\nccc"
 
 
 def test_take_table_head_partial() -> None:
-    splits = [("p1", "a" * 50), ("p2", "b" * 50), ("p3", "c" * 50)]
+    splits = [(1, "a" * 50), (2, "b" * 50), (3, "c" * 50)]
     ids, content = _take_table_head(splits, max_chars=60)
-    assert ids == ["p1"]
+    assert ids == [1]
     assert content == "a" * 50
 
 
@@ -102,25 +102,25 @@ def test_build_merged_section_mandatory_table_replaces_placeholder() -> None:
     uid = "uid-A"
     structure = f"intro\n{TABLE_PLACEHOLDER_TEMPLATE.format(uid)}\noutro"
     splits = [
-        _table_split(0, "p0", "| h |", "| 1 |"),
-        _table_split(1, "p1", "| h |", "| 2 |"),
+        _table_split(0, 0, "| h |", "| 1 |"),
+        _table_split(1, 1, "| h |", "| 2 |"),
     ]
 
     with (
         patch(_PATCH_STRUCTURE, return_value=(structure, [uid], ["Section"])),
-        patch(_PATCH_MANDATORY, return_value=[(uid, 1, "p1", splits[1][2])]),
+        patch(_PATCH_MANDATORY, return_value=[(uid, 1, 1, splits[1][2])]),
         patch(_PATCH_SPLITS, return_value=splits),
     ):
         row = build_merged_section(
-            "pt-S", ["p1"], _stub_qdrant(), "col",
+            10, [1], _stub_qdrant(), "col",
             max_table_chars=5000,
             max_merged_chars=10000,
         )
 
     assert TABLE_PLACEHOLDER_TEMPLATE.format(uid) not in row.merged_text
     assert "| 2 |" in row.merged_text
-    assert "pt-S" in row.source_point_ids
-    assert "p1" in row.source_point_ids
+    assert 10 in row.source_point_ids
+    assert 1 in row.source_point_ids
 
 
 def test_build_merged_section_leaves_placeholder_when_no_budget() -> None:
@@ -131,37 +131,37 @@ def test_build_merged_section_leaves_placeholder_when_no_budget() -> None:
     with (
         patch(_PATCH_STRUCTURE, return_value=(structure, [uid], [])),
         patch(_PATCH_MANDATORY, return_value=[]),
-        patch(_PATCH_SPLITS, return_value=[(0, "p0", "x" * 100)]),
+        patch(_PATCH_SPLITS, return_value=[(0, 0, "x" * 100)]),
     ):
         row = build_merged_section(
-            "pt-S", [], _stub_qdrant(), "col",
+            10, [], _stub_qdrant(), "col",
             max_table_chars=200,
             max_merged_chars=10,
         )
 
     assert TABLE_PLACEHOLDER_TEMPLATE.format(uid) in row.merged_text
-    assert row.source_point_ids == ["pt-S"]
+    assert row.source_point_ids == [10]
 
 
 def test_build_merged_section_no_budget_includes_all_splits() -> None:
     uid = "uid-A"
     structure = TABLE_PLACEHOLDER_TEMPLATE.format(uid)
     splits = [
-        _table_split(0, "p0", "| h |", "| 1 |"),
-        _table_split(1, "p1", "| h |", "| 2 |"),
+        _table_split(0, 0, "| h |", "| 1 |"),
+        _table_split(1, 1, "| h |", "| 2 |"),
     ]
 
     with (
         patch(_PATCH_STRUCTURE, return_value=(structure, [uid], [])),
-        patch(_PATCH_MANDATORY, return_value=[(uid, 0, "p0", splits[0][2])]),
+        patch(_PATCH_MANDATORY, return_value=[(uid, 0, 0, splits[0][2])]),
         patch(_PATCH_SPLITS, return_value=splits),
     ):
         row = build_merged_section(
-            "pt-S", ["p0"], _stub_qdrant(), "col",
+            10, [0], _stub_qdrant(), "col",
             max_table_chars=0,
             max_merged_chars=None,
         )
 
     assert "| 1 |" in row.merged_text
     assert "| 2 |" in row.merged_text
-    assert set(row.source_point_ids) == {"pt-S", "p0", "p1"}
+    assert set(row.source_point_ids) == {10, 0, 1}
