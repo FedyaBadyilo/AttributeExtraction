@@ -50,3 +50,6 @@ research/steps/*/output/*
 
 # local
 data.local/
+
+# RAG labeling app caches (labels diskcache + on-demand pipeline artifacts)
+apps/rag_labeling/.cache/

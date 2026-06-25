@@ -11,6 +11,8 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 PROCESSED_DIR = Path(__file__).resolve().parent / "processed"
 EXAMPLES_MANIFEST_FILENAME = "examples_manifest.json"
 CLASS_ATTRIBUTE_SETS_FILENAME = "class_attribute_sets.json"
+GROUND_TRUTH_FILENAME = "ground_truth.jsonl"
+RAG_LABELS_DIR = PROCESSED_DIR / "rag_labels"
 
 # Flat directory that contains all raw PDF files for the current dataset.
 # PDFs are identified by ``pdf_filename`` from examples_manifest.json.
@@ -25,3 +27,9 @@ def load_examples_manifest() -> list[dict]:
 def load_class_attribute_sets() -> dict[str, list[dict]]:
     path = PROCESSED_DIR / CLASS_ATTRIBUTE_SETS_FILENAME
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def load_ground_truth() -> list[dict]:
+    path = PROCESSED_DIR / GROUND_TRUTH_FILENAME
+    lines = path.read_text(encoding="utf-8").splitlines()
+    return [json.loads(line) for line in lines if line.strip()]
