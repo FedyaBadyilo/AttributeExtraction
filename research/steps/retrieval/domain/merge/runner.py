@@ -2,19 +2,17 @@
 
 from __future__ import annotations
 
-import re
 from typing import Any
 
 from infra.qdrant import get_qdrant_client
 from qdrant_client import QdrantClient
 
+from research.steps.common.downstream_text import remove_attachment_placeholders
 from research.steps.retrieval.domain.merge.context_merge import (
     compute_merged_chunk_id,
     get_merged_chunks_for_attribute,
 )
 from research.steps.retrieval.domain.models import AttributeSearchResult, MergedChunk
-
-_RE_ATTACH_PLACEHOLDER = re.compile(r"<attachment [^>]+>")
 
 
 def merge_context_chunks(
@@ -54,7 +52,7 @@ def merge_context_chunks(
                     merged_chunk_id=merged_id,
                     source_point_ids=merged_row.source_point_ids,
                     display_point_id=merged_row.display_point_id,
-                    content=_RE_ATTACH_PLACEHOLDER.sub("", merged_row.merged_text),
+                    content=remove_attachment_placeholders(merged_row.merged_text),
                     header_path=merged_row.header_path,
                     section_id=merged_row.section_id,
                 )
