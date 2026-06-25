@@ -42,6 +42,21 @@ _TITLE_STRIP_CHARS = set(
     HEADER_PREFIX_CHAR + BOLD_WRAPPER + ITALIC_WRAPPER + LINKED_OPEN + LINKED_CLOSE + "\n "
 )
 
+_TABLE_UID_PATTERN = re.compile(
+    re.escape(TABLE_PLACEHOLDER_TEMPLATE).replace(re.escape("{}"), r"([^>]+)")
+)
+
+
+def _table_uids_in_content(content: str) -> list[str]:
+    """Return table uids whose placeholders appear in content, in document order."""
+    seen: set[str] = set()
+    result: list[str] = []
+    for uid in _TABLE_UID_PATTERN.findall(content):
+        if uid not in seen:
+            seen.add(uid)
+            result.append(uid)
+    return result
+
 
 def strip_header_line_to_clean_title(markdown_header_line: str) -> str:
     """Strip header markdown to a clean title for ``header_path`` metadata."""
@@ -111,7 +126,6 @@ class ChunkWalkerState:
 
     def emit_structure_chunk(self) -> None:
         combined = "".join(self.text_buffer)
-        table_uids = list(self.table_uids)
         page_numbers = sorted(set(self.page_numbers)) if self.page_numbers else None
         header_path = self._path_snapshot
         if self.token_count_fn(combined) <= self.max_chunk_tokens:
@@ -121,7 +135,7 @@ class ChunkWalkerState:
                     metadata=StructureChunkMetadata(
                         document_chunk_index=self.document_chunk_index,
                         page_numbers=page_numbers,
-                        table_uids=table_uids,
+                        table_uids=_table_uids_in_content(combined),
                         header_path=header_path,
                         file_name=self.file_name,
                     ),
@@ -136,7 +150,7 @@ class ChunkWalkerState:
                         metadata=StructureChunkMetadata(
                             document_chunk_index=self.document_chunk_index,
                             page_numbers=page_numbers,
-                            table_uids=table_uids,
+                            table_uids=_table_uids_in_content(part),
                             header_path=header_path,
                             file_name=self.file_name,
                         ),

@@ -199,8 +199,8 @@ def _get_structure_by_table_uid(
     qdrant: QdrantClient,
     collection_name: str,
     table_uid: str,
-) -> tuple[int | None, str, list[str], list[str]]:
-    """Find structure chunk referencing table_uid."""
+) -> tuple[int, str, list[str], list[str]]:
+    """Find the single structure chunk that owns table_uid."""
     scroll_filter = qdrant_models.Filter(
         must=[
             qdrant_models.FieldCondition(
@@ -213,16 +213,25 @@ def _get_structure_by_table_uid(
             ),
         ]
     )
-    points, _ = qdrant.scroll(
-        collection_name=collection_name,
-        scroll_filter=scroll_filter,
-        limit=1,
-        with_payload=True,
-    )
-    if not points:
-        logger.warning("Structure chunk not found for table_uid=%s", table_uid)
-        return (None, "", [], [])
-    point = points[0]
+    all_points: list[Any] = []
+    offset: Any = None
+    while True:
+        points, next_offset = qdrant.scroll(
+            collection_name=collection_name,
+            scroll_filter=scroll_filter,
+            limit=SCROLL_PAGE_SIZE,
+            offset=offset,
+            with_payload=True,
+        )
+        all_points.extend(points)
+        if next_offset is None:
+            break
+        offset = next_offset
+    if len(all_points) != 1:
+        raise ValueError(
+            f"Expected exactly 1 structure chunk for table_uid={table_uid}, found {len(all_points)}"
+        )
+    point = all_points[0]
     structure_point_id = _point_id(point)
     typed_payload = ChunkPayload.model_validate(point.payload)
     return (
@@ -320,6 +329,11 @@ def build_merged_section(
     for uid in table_uids:
         placeholder = TABLE_PLACEHOLDER_TEMPLATE.format(uid)
         if placeholder not in merged:
+            if uid in mandatory_by_uid:
+                raise ValueError(
+                    f"Mandatory table placeholder missing in structure section_id={section_id} "
+                    f"for table_uid={uid}"
+                )
             continue
 
         if uid not in mandatory_by_uid:
@@ -347,6 +361,13 @@ def build_merged_section(
         table_content, included_ids = _join_splits_with_header_dedup(included_splits)
         merged = merged.replace(placeholder, table_content)
         source_ids.extend(included_ids)
+
+    missing_mandatory = set(mandatory_table_point_ids) - set(source_ids)
+    if missing_mandatory:
+        raise ValueError(
+            f"Mandatory table point ids not merged for section_id={section_id}: "
+            f"{sorted(missing_mandatory)}"
+        )
 
     return MergedChunkRow(
         display_point_id=section_id,
@@ -376,8 +397,6 @@ def get_merged_chunks_for_attribute(
             section_id, _, _, _ = _get_structure_by_table_uid(
                 qdrant, collection_name, metadata.table_uid
             )
-            if section_id is None:
-                continue
         else:
             continue
         sections[section_id].append(chunk)

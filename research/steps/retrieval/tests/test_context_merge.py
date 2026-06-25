@@ -4,19 +4,26 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
 
+import pytest
+
+from research.steps.chunking.domain.models import TableChunkMetadata
 from research.steps.retrieval.domain.merge.context_merge import (
     TABLE_GAP_MARKER,
+    _get_structure_by_table_uid,
     _join_splits_with_header_dedup,
     _strip_table_header,
     _take_table_head,
     build_merged_section,
+    get_merged_chunks_for_attribute,
 )
+from research.steps.retrieval.domain.models import ChunkHit, ChunkPayload
 
 TABLE_PLACEHOLDER_TEMPLATE = "<table {}>"
 
 _PATCH_STRUCTURE = "research.steps.retrieval.domain.merge.context_merge._get_structure_chunk"
 _PATCH_SPLITS = "research.steps.retrieval.domain.merge.context_merge._get_table_splits_sorted"
 _PATCH_MANDATORY = "research.steps.retrieval.domain.merge.context_merge._fetch_mandatory_table_chunks"
+_PATCH_BY_UID = "research.steps.retrieval.domain.merge.context_merge._get_structure_by_table_uid"
 
 
 def _stub_qdrant() -> MagicMock:
@@ -165,3 +172,106 @@ def test_build_merged_section_no_budget_includes_all_splits() -> None:
     assert "| 1 |" in row.merged_text
     assert "| 2 |" in row.merged_text
     assert set(row.source_point_ids) == {10, 0, 1}
+
+
+def test_build_merged_section_raises_when_mandatory_placeholder_missing() -> None:
+    uid = "uid-mandatory"
+    structure = "structure text without table placeholder"
+
+    with (
+        patch(_PATCH_STRUCTURE, return_value=(structure, [uid], [])),
+        patch(_PATCH_MANDATORY, return_value=[(uid, 0, 99, "| h |\n| --- |\n| 1 |")]),
+        patch(_PATCH_SPLITS, return_value=[]),
+    ):
+        with pytest.raises(ValueError, match="Mandatory table placeholder missing"):
+            build_merged_section(
+                10, [99], _stub_qdrant(), "col",
+                max_table_chars=5000,
+                max_merged_chars=10000,
+            )
+
+
+def test_build_merged_section_raises_when_mandatory_point_not_in_source_ids() -> None:
+    uid = "uid-A"
+    structure = TABLE_PLACEHOLDER_TEMPLATE.format(uid)
+
+    with (
+        patch(_PATCH_STRUCTURE, return_value=(structure, [uid], [])),
+        patch(_PATCH_MANDATORY, return_value=[]),
+        patch(_PATCH_SPLITS, return_value=[]),
+    ):
+        with pytest.raises(ValueError, match="Mandatory table point ids not merged"):
+            build_merged_section(
+                10, [42], _stub_qdrant(), "col",
+                max_table_chars=5000,
+                max_merged_chars=10000,
+            )
+
+
+def test_get_structure_by_table_uid_raises_when_not_unique() -> None:
+    qdrant = MagicMock()
+    point_a = MagicMock(id=1, payload={"content": "", "document_chunk_index": 0, "metadata": {}})
+    point_b = MagicMock(id=2, payload={"content": "", "document_chunk_index": 1, "metadata": {}})
+    qdrant.scroll.return_value = ([point_a, point_b], None)
+
+    with pytest.raises(ValueError, match="Expected exactly 1 structure chunk"):
+        _get_structure_by_table_uid(qdrant, "col", "uid-x")
+
+
+def test_get_structure_by_table_uid_raises_when_missing() -> None:
+    qdrant = MagicMock()
+    qdrant.scroll.return_value = ([], None)
+
+    with pytest.raises(ValueError, match="Expected exactly 1 structure chunk"):
+        _get_structure_by_table_uid(qdrant, "col", "uid-x")
+
+
+def _table_hit(point_id: int, table_uid: str, *, score: float = 0.9) -> ChunkHit:
+    return ChunkHit(
+        id=point_id,
+        score=score,
+        payload=ChunkPayload(
+            content="| h |\n| --- |\n| 1 |",
+            document_chunk_index=0,
+            metadata=TableChunkMetadata(
+                document_chunk_index=0,
+                table_uid=table_uid,
+                table_chunk_index=0,
+            ),
+        ),
+    )
+
+
+def test_get_merged_chunks_for_attribute_table_only_hit_merges_mandatory_table() -> None:
+    uid = "owned-table"
+    section_id = 30
+    mandatory_point_id = 101
+    structure = f"intro\n{TABLE_PLACEHOLDER_TEMPLATE.format(uid)}\noutro"
+    splits = [
+        _table_split(0, mandatory_point_id, "| h |", "| 1 |"),
+    ]
+
+    with (
+        patch(
+            _PATCH_BY_UID,
+            return_value=(section_id, structure, [uid], ["Section"]),
+        ),
+        patch(_PATCH_STRUCTURE, return_value=(structure, [uid], ["Section"])),
+        patch(_PATCH_MANDATORY, return_value=[(uid, 0, mandatory_point_id, splits[0][2])]),
+        patch(_PATCH_SPLITS, return_value=splits),
+    ):
+        rows = get_merged_chunks_for_attribute(
+            [_table_hit(mandatory_point_id, uid)],
+            _stub_qdrant(),
+            "col",
+            max_table_chars=5000,
+            max_merged_chars_structure=3000,
+            max_merged_chars_table=8000,
+        )
+
+    assert len(rows) == 1
+    row = rows[0]
+    assert row.section_id == section_id
+    assert mandatory_point_id in row.source_point_ids
+    assert TABLE_PLACEHOLDER_TEMPLATE.format(uid) not in row.merged_text
+    assert "| 1 |" in row.merged_text

@@ -14,7 +14,7 @@
 | `Chunk` | `content`, `metadata` |
 | chunk metadata (base) | `document_chunk_index`, `file_name`, `header_path`, `chunk_type` |
 | structure chunk metadata | `page_numbers`, `table_uids` |
-| table chunk | `table_uid`, `header_path`, `file_name` |
+| table chunk metadata | `table_uid`, `table_chunk_index` |
 
 `file_priority` и прочие поля манифеста в артефакт не входят — join по `eos_id` + `pdf_filename` на шаге vectorizing.
 
