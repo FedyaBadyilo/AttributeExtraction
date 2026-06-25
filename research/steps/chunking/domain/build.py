@@ -117,9 +117,9 @@ class ChunkWalkerState:
         if self.token_count_fn(combined) <= self.max_chunk_tokens:
             self.chunks.append(
                 Chunk(
-                    document_chunk_index=self.document_chunk_index,
                     content=combined,
                     metadata=StructureChunkMetadata(
+                        document_chunk_index=self.document_chunk_index,
                         page_numbers=page_numbers,
                         table_uids=table_uids,
                         header_path=header_path,
@@ -132,9 +132,9 @@ class ChunkWalkerState:
             for part in split_structure_text(combined, self.max_chunk_tokens, self.token_count_fn):
                 self.chunks.append(
                     Chunk(
-                        document_chunk_index=self.document_chunk_index,
                         content=part,
                         metadata=StructureChunkMetadata(
+                            document_chunk_index=self.document_chunk_index,
                             page_numbers=page_numbers,
                             table_uids=table_uids,
                             header_path=header_path,
@@ -156,9 +156,9 @@ class ChunkWalkerState:
             for table_chunk_index, content in enumerate(parts):
                 self.chunks.append(
                     Chunk(
-                        document_chunk_index=self.document_chunk_index,
                         content=content,
                         metadata=TableChunkMetadata(
+                            document_chunk_index=self.document_chunk_index,
                             table_uid=uid,
                             table_chunk_index=table_chunk_index,
                             header_path=header_path,

@@ -29,6 +29,9 @@ class ChunkMetadataBase(BaseModel):
             f"[{ROOT_HEADER_LABEL}] before first header"
         ),
     )
+    document_chunk_index: int = Field(
+        description="Zero-based index of the chunk within its source PDF (ChunkedDocument order)",
+    )
 
 
 class StructureChunkMetadata(ChunkMetadataBase):
@@ -62,9 +65,6 @@ ChunkMetadata = Annotated[
 class Chunk(BaseModel):
     """One chunk in document order: structure text or a single table markdown."""
 
-    document_chunk_index: int = Field(
-        description="Zero-based index of the chunk within its source PDF (ChunkedDocument order)",
-    )
     content: str = Field(
         description="Chunk content: merged structure text or table markdown",
     )

@@ -16,7 +16,6 @@ def point_payload(chunk: Chunk) -> dict[str, Any]:
     """Payload stored alongside dense and sparse vectors."""
     return {
         "content": chunk.content,
-        "document_chunk_index": chunk.document_chunk_index,
         "metadata": chunk.metadata.model_dump(),
     }
 

@@ -16,16 +16,15 @@ def test_index_chunks_assigns_sequential_point_ids(
     mock_embed_sparse.return_value = [MagicMock()]
     point = MagicMock()
     point.id = 0
-    point.payload = {"metadata": {"file_name": "a.pdf"}, "document_chunk_index": 0}
+    point.payload = {"metadata": {"file_name": "a.pdf", "document_chunk_index": 0}}
     mock_build_point.return_value = point
 
     qdrant = MagicMock()
     qdrant.collection_exists.return_value = False
 
     chunk = Chunk(
-        document_chunk_index=0,
         content="body",
-        metadata=StructureChunkMetadata(file_name="a.pdf"),
+        metadata=StructureChunkMetadata(file_name="a.pdf", document_chunk_index=0),
     )
     config = {
         "VECTORIZING": {"embedder_model_key": "base_embedder"},
@@ -56,7 +55,10 @@ def test_index_chunks_recreates_existing_collection(
     qdrant = MagicMock()
     qdrant.collection_exists.return_value = True
 
-    chunk = Chunk(document_chunk_index=0, content="x", metadata=StructureChunkMetadata())
+    chunk = Chunk(
+        content="x",
+        metadata=StructureChunkMetadata(document_chunk_index=0),
+    )
     config = {
         "VECTORIZING": {"embedder_model_key": "base_embedder"},
         "EMBEDDINGS": {"base_embedder": {}},

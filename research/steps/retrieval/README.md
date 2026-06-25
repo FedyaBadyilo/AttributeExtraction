@@ -27,7 +27,7 @@
 | `merge/context_merge.py` | structure+table merge через Qdrant scroll |
 | `merge/runner.py` | `merge_context_chunks` |
 
-BM25-запрос — `embed_sparse_queries` из `vectorizing` (симметрично индексации). Point id — целочисленный глобальный индекс в коллекции `eos_id`; `document_chunk_index` в payload — индекс чанка внутри PDF (`metadata.file_name`).
+BM25-запрос — `embed_sparse_queries` из `vectorizing` (симметрично индексации). Point id — целочисленный глобальный индекс в коллекции `eos_id`; `metadata.document_chunk_index` — индекс чанка внутри PDF (`metadata.file_name`).
 
 ## Конфигурация
 

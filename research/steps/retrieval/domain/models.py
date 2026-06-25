@@ -9,9 +9,6 @@ class ChunkPayload(BaseModel):
     """Payload stored in Qdrant per point: content + chunk metadata."""
 
     content: str = Field(default="", description="Chunk text")
-    document_chunk_index: int = Field(
-        description="Zero-based chunk index within the source PDF (see metadata.file_name)",
-    )
     metadata: ChunkMetadata = Field(description="Chunk metadata from chunking")
 
 

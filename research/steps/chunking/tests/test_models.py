@@ -10,20 +10,19 @@ from research.steps.chunking.domain.models import (
 def test_table_chunk_metadata_has_table_chunk_index_field() -> None:
     fields = TableChunkMetadata.model_fields
     assert "table_chunk_index" in fields
-    meta = TableChunkMetadata(table_uid="t1", table_chunk_index=0)
+    meta = TableChunkMetadata(table_uid="t1", table_chunk_index=0, document_chunk_index=0)
     assert meta.table_chunk_index == 0
 
 
 def test_chunk_accepts_content_field() -> None:
     chunk = Chunk.model_validate(
         {
-            "document_chunk_index": 0,
             "content": "body",
-            "metadata": {"chunk_type": "structure"},
+            "metadata": {"chunk_type": "structure", "document_chunk_index": 0},
         }
     )
     assert chunk.content == "body"
-    assert chunk.document_chunk_index == 0
+    assert chunk.metadata.document_chunk_index == 0
 
 
 def test_chunked_document_roundtrip() -> None:
@@ -32,16 +31,21 @@ def test_chunked_document_roundtrip() -> None:
         pdf_filename="example.pdf",
         chunks=[
             Chunk(
-                document_chunk_index=0,
                 content="section",
-                metadata=StructureChunkMetadata(header_path=["Раздел 1"]),
+                metadata=StructureChunkMetadata(
+                    document_chunk_index=0,
+                    header_path=["Раздел 1"],
+                ),
             ),
             Chunk(
-                document_chunk_index=1,
                 content="| a | b |\n| --- | --- |\n| 1 | 2 |",
-                metadata=TableChunkMetadata(table_uid="t1", table_chunk_index=0),
+                metadata=TableChunkMetadata(
+                    document_chunk_index=1,
+                    table_uid="t1",
+                    table_chunk_index=0,
+                ),
             ),
-        ]
+        ],
     )
     restored = ChunkedDocument.model_validate(doc.model_dump())
     assert restored.eos_id == 2203009
