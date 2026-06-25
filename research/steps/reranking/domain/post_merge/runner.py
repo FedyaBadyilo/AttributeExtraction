@@ -5,8 +5,9 @@ from collections import defaultdict
 from qdrant_client import QdrantClient
 
 from research.steps.common.downstream_text import remove_attachment_placeholders
-from research.steps.retrieval.domain.merge.context_merge import build_merged_section, compute_merged_chunk_id
-from research.steps.reranking.domain.models import GroupedChunks, GroupedContextResult, RerankChunk
+from research.steps.retrieval.domain.merge.context_merge import build_merged_section
+from research.steps.retrieval.domain.models import MergedChunk
+from research.steps.reranking.domain.models import GroupedChunks, GroupedContextResult
 
 
 def rebuild_grouped_chunks(
@@ -20,7 +21,7 @@ def rebuild_grouped_chunks(
     for group in grouped_result.groups:
         section_table_ids: dict[int, set[int]] = defaultdict(set)
         section_order: list[int] = []
-        original_by_section: dict[int, RerankChunk] = {}
+        original_by_section: dict[int, MergedChunk] = {}
 
         for chunk in group.grouped_chunks:
             if chunk.section_id not in original_by_section:
@@ -29,7 +30,7 @@ def rebuild_grouped_chunks(
             table_pids = [pid for pid in chunk.source_point_ids if pid != chunk.section_id]
             section_table_ids[chunk.section_id].update(table_pids)
 
-        rebuilt_chunks: list[RerankChunk] = []
+        rebuilt_chunks: list[MergedChunk] = []
         for section_id in section_order:
             table_ids = sorted(section_table_ids[section_id])
             new_row = build_merged_section(
@@ -42,14 +43,12 @@ def rebuild_grouped_chunks(
             )
             original = original_by_section[section_id]
             rebuilt_chunks.append(
-                RerankChunk(
-                    merged_chunk_id=compute_merged_chunk_id(new_row.source_point_ids),
+                MergedChunk(
                     source_point_ids=new_row.source_point_ids,
                     display_point_id=new_row.display_point_id,
                     content=remove_attachment_placeholders(new_row.merged_text),
                     header_path=original.header_path or new_row.header_path,
                     section_id=section_id,
-                    rerank_score=original.rerank_score,
                 )
             )
 

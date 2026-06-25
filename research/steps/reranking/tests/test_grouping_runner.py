@@ -16,7 +16,6 @@ from research.steps.reranking.domain.models import RerankAttribute, RerankChunk
 def _chunk(chunk_id: str, source_ids: list[int] | None = None, *, point_id: int = 0) -> MergedChunk:
     pid = point_id if source_ids is None else source_ids[0]
     return MergedChunk(
-        merged_chunk_id=chunk_id,
         source_point_ids=source_ids or [pid],
         display_point_id=pid,
         content=f"content-{chunk_id}",
@@ -35,7 +34,6 @@ def _rerank_chunk(
 ) -> RerankChunk:
     pid = section_id if section_id is not None else point_id
     return RerankChunk(
-        merged_chunk_id=chunk_id,
         source_point_ids=source_ids or [pid],
         display_point_id=pid,
         content=f"content-{chunk_id}",
@@ -96,7 +94,7 @@ def test_attr_to_source_point_ids_two_attrs_overlapping() -> None:
 # --- build_grouped_context_result ---
 
 
-def test_grouped_chunks_dedup_by_merged_chunk_id() -> None:
+def test_grouped_chunks_dedup_by_source_point_ids() -> None:
     """Same block appearing in two attrs appears once in grouped_chunks."""
     shared_source = [10, 100]
     rerank = [
@@ -116,8 +114,8 @@ def test_grouped_chunks_dedup_by_merged_chunk_id() -> None:
         _attr_groups([["a1", "a2"]]),
     )
     assert len(result.groups) == 1
-    chunk_ids = [rc.merged_chunk_id for rc in result.groups[0].grouped_chunks]
-    assert chunk_ids.count("c-shared") == 1
+    chunk_keys = [rc.source_point_ids for rc in result.groups[0].grouped_chunks]
+    assert chunk_keys.count(tuple(shared_source)) == 1
 
 
 def test_grouped_chunks_source_point_ids_drive_jaccard() -> None:
@@ -172,13 +170,13 @@ def test_grouped_chunks_different_windows_same_section_both_appear() -> None:
         _attr_groups([["a1", "a2"]]),
     )
     assert len(result.groups) == 1
-    chunk_ids = {rc.merged_chunk_id for rc in result.groups[0].grouped_chunks}
-    assert "c1" in chunk_ids
-    assert "c2" in chunk_ids
+    chunk_keys = {rc.source_point_ids for rc in result.groups[0].grouped_chunks}
+    assert (section_id, 100, 101) in chunk_keys
+    assert (section_id, 176, 177) in chunk_keys
 
 
-def test_grouped_chunks_max_rerank_score_across_attrs() -> None:
-    """Shared block gets max(score_a1, score_a2) as its group score."""
+def test_grouped_chunks_do_not_include_rerank_score() -> None:
+    """Grouped chunks are LLM context, not scored rerank results."""
     source = [10, 100]
     rerank = [
         RerankAttribute(
@@ -196,7 +194,9 @@ def test_grouped_chunks_max_rerank_score_across_attrs() -> None:
         _config(),
         _attr_groups([["a1", "a2"]]),
     )
-    assert result.groups[0].grouped_chunks[0].rerank_score == 0.9
+    grouped_chunk = result.groups[0].grouped_chunks[0]
+    assert isinstance(grouped_chunk, MergedChunk)
+    assert "rerank_score" not in grouped_chunk.model_dump()
 
 
 def test_grouped_chunks_no_double_serialization_of_content() -> None:
@@ -207,7 +207,6 @@ def test_grouped_chunks_no_double_serialization_of_content() -> None:
             attribute_id="a1",
             rerank_chunks=[
                 RerankChunk(
-                    merged_chunk_id="c1",
                     source_point_ids=[1],
                     display_point_id=1,
                     content=large_content,

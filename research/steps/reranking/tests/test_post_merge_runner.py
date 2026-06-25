@@ -5,7 +5,8 @@ from __future__ import annotations
 from unittest.mock import MagicMock, patch
 
 from research.steps.extraction.domain.prompts import _format_context
-from research.steps.reranking.domain.models import GroupedChunks, GroupedContextResult, RerankAttribute, RerankChunk
+from research.steps.retrieval.domain.models import MergedChunk
+from research.steps.reranking.domain.models import GroupedChunks, GroupedContextResult, RerankAttribute
 from research.steps.reranking.domain.post_merge.runner import rebuild_grouped_chunks
 from research.steps.retrieval.domain.merge.context_merge import MergedChunkRow
 
@@ -14,19 +15,15 @@ _PATCH_BUILD = "research.steps.reranking.domain.post_merge.runner.build_merged_s
 
 def _rerank_chunk(
     *,
-    merged_chunk_id: str,
     section_id: int,
     source_point_ids: list[int],
-    rerank_score: float,
-) -> RerankChunk:
-    return RerankChunk(
-        merged_chunk_id=merged_chunk_id,
+) -> MergedChunk:
+    return MergedChunk(
         source_point_ids=source_point_ids,
         display_point_id=section_id,
-        content=f"old-{merged_chunk_id}",
+        content=f"old-{section_id}",
         header_path=["Section"],
         section_id=section_id,
-        rerank_score=rerank_score,
     )
 
 
@@ -38,16 +35,12 @@ def test_rebuild_grouped_chunks_unions_table_point_ids() -> None:
                 attribute_ids=["a1", "a2"],
                 grouped_chunks=[
                     _rerank_chunk(
-                        merged_chunk_id="c1",
                         section_id=section_id,
                         source_point_ids=[section_id, 1, 2],
-                        rerank_score=0.8,
                     ),
                     _rerank_chunk(
-                        merged_chunk_id="c2",
                         section_id=section_id,
                         source_point_ids=[section_id, 2, 3],
-                        rerank_score=0.6,
                     ),
                 ],
             )
@@ -79,7 +72,7 @@ def test_rebuild_grouped_chunks_unions_table_point_ids() -> None:
     assert set(rebuilt.source_point_ids) == {section_id, 1, 2, 3}
 
 
-def test_rebuild_grouped_chunks_preserves_rerank_score_from_original() -> None:
+def test_rebuild_grouped_chunks_does_not_emit_rerank_score() -> None:
     section_id = 10
     grouped = GroupedContextResult(
         groups=[
@@ -87,10 +80,8 @@ def test_rebuild_grouped_chunks_preserves_rerank_score_from_original() -> None:
                 attribute_ids=["a1"],
                 grouped_chunks=[
                     _rerank_chunk(
-                        merged_chunk_id="c1",
                         section_id=section_id,
                         source_point_ids=[section_id, 1],
-                        rerank_score=0.95,
                     ),
                 ],
             )
@@ -110,7 +101,7 @@ def test_rebuild_grouped_chunks_preserves_rerank_score_from_original() -> None:
     ):
         result = rebuild_grouped_chunks(grouped, MagicMock(), "col")
 
-    assert result.groups[0].grouped_chunks[0].rerank_score == 0.95
+    assert "rerank_score" not in result.groups[0].grouped_chunks[0].model_dump()
     assert result.rerank_result == grouped.rerank_result
 
 
@@ -122,10 +113,8 @@ def test_rebuild_grouped_chunks_removes_attachment_placeholders() -> None:
                 attribute_ids=["a1"],
                 grouped_chunks=[
                     _rerank_chunk(
-                        merged_chunk_id="c1",
                         section_id=section_id,
                         source_point_ids=[section_id],
-                        rerank_score=0.95,
                     ),
                 ],
             )
@@ -151,14 +140,12 @@ def test_rebuild_grouped_chunks_removes_attachment_placeholders() -> None:
 
 
 def test_extraction_context_removes_internal_placeholders() -> None:
-    chunk = RerankChunk(
-        merged_chunk_id="c1",
+    chunk = MergedChunk(
         source_point_ids=[1],
         display_point_id=1,
         content="before <attachment attach_123> middle <table table_456> after",
         header_path=["Section"],
         section_id=1,
-        rerank_score=0.8,
     )
 
     context = _format_context([chunk], priority_by_point_id={1: 2})

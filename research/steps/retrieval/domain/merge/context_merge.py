@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import logging
 from collections import defaultdict
 from typing import Any
@@ -23,12 +22,6 @@ SCROLL_PAGE_SIZE = 100
 TABLE_GAP_MARKER = "| ... |"
 
 IndexedSplit = tuple[int, int, str]
-
-
-def compute_merged_chunk_id(source_point_ids: list[int]) -> str:
-    """Stable id from sorted Qdrant point ids."""
-    payload = ",".join(str(point_id) for point_id in sorted(set(source_point_ids)))
-    return hashlib.sha256(payload.encode()).hexdigest()
 
 
 def _strip_table_header(content: str) -> str:

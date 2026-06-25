@@ -21,6 +21,7 @@ from research.steps.extraction.domain.prompts import (
     build_system_prompt,
     build_user_prompt,
 )
+from research.steps.retrieval.domain.models import MergedChunk
 from research.steps.reranking.domain.models import GroupedChunks, GroupedContextResult, RerankChunk
 
 logger = logging.getLogger(__name__)
@@ -37,6 +38,25 @@ def _source_contains_attribute_name(attr_name: str, content: str) -> bool:
     return bool(normalized_name) and normalized_name in normalized_content
 
 
+def _best_rerank_chunks_by_section(chunks: list[RerankChunk]) -> dict[int, RerankChunk]:
+    best_by_section: dict[int, RerankChunk] = {}
+    for chunk in chunks:
+        current = best_by_section.get(chunk.section_id)
+        if current is None or chunk.rerank_score > current.rerank_score:
+            best_by_section[chunk.section_id] = chunk
+    return best_by_section
+
+
+def _resolve_cited_section_score(
+    attribute_id: str,
+    source_section_id: int | None,
+    score_index: dict[str, dict[int, float]],
+) -> tuple[float, int | None]:
+    if source_section_id is None:
+        return 0.0, None
+    return float(score_index.get(attribute_id, {}).get(source_section_id, 0.0)), source_section_id
+
+
 def _make_error_item(
     attribute_id: str,
     raw_quote: str | None = None,
@@ -46,7 +66,7 @@ def _make_error_item(
         attribute_id=attribute_id,
         value=None,
         unit=None,
-        source_chunk_id=None,
+        source_section_id=None,
         rerank_score=None,
         high_confidence=None,
         raw_quote=raw_quote,
@@ -57,7 +77,7 @@ def _make_error_item(
 
 def _extract_group(
     group_attr_ids: list[str],
-    context_chunks: list[RerankChunk],
+    context_chunks: list[MergedChunk],
     attr_has_context: dict[str, bool],
     attr_set: ClassAttributeSet,
     llm: Any,
@@ -80,7 +100,7 @@ def _extract_group(
     chunks = context_chunks
     context = _format_context(chunks, priority_by_point_id=priority_by_point_id)
     chunk_count = len(chunks)
-    chunk_pos_to_merged_id = {i: c.merged_chunk_id for i, c in enumerate(chunks, start=1)}
+    chunk_pos_to_section_id = {i: c.section_id for i, c in enumerate(chunks, start=1)}
 
     schema_classes: list[type] = []
     for aid in with_chunks:
@@ -161,8 +181,8 @@ def _extract_group(
                 continue
 
             parsed = raw_extractions[i]
-            source_chunk_id = (
-                chunk_pos_to_merged_id[parsed.source_chunk]
+            source_section_id = (
+                chunk_pos_to_section_id[parsed.source_chunk]
                 if parsed.source_chunk is not None
                 else None
             )
@@ -179,7 +199,7 @@ def _extract_group(
                     attribute_id=aid,
                     value=value,
                     unit=unit,
-                    source_chunk_id=source_chunk_id,
+                    source_section_id=source_section_id,
                     rerank_score=None,
                     high_confidence=None,
                     raw_quote=raw_quote,
@@ -249,14 +269,18 @@ def run_extraction(
 
     extractions = [item for group_result in groups_results for item in group_result]
 
-    score_index = {
-        r.attribute_id: {c.merged_chunk_id: c.rerank_score for c in r.rerank_chunks}
+    best_chunks_by_attr_section = {
+        r.attribute_id: _best_rerank_chunks_by_section(r.rerank_chunks)
         for r in grouped.rerank_result
     }
-    content_index: dict[str, str] = {}
+    score_index = {
+        aid: {section_id: chunk.rerank_score for section_id, chunk in chunks_by_section.items()}
+        for aid, chunks_by_section in best_chunks_by_attr_section.items()
+    }
+    content_index: dict[int, str] = {}
     for g in groups:
         for cc in g.grouped_chunks:
-            content_index[cc.merged_chunk_id] = cc.content
+            content_index[cc.section_id] = cc.content
 
     for ext in extractions:
         if ext.error:
@@ -264,26 +288,35 @@ def run_extraction(
         try:
             if ext.value is None:
                 attr_scores = score_index[ext.attribute_id]
-                best_merged = max(attr_scores, key=attr_scores.__getitem__)
-                score = float(attr_scores[best_merged])
-                ext.top_rerank_chunk_id = best_merged
+                best_section = max(attr_scores, key=attr_scores.__getitem__)
+                best_chunk = best_chunks_by_attr_section[ext.attribute_id][best_section]
+                score = float(best_chunk.rerank_score)
+                ext.top_rerank_section_id = best_chunk.section_id
                 ext.rerank_score = score
                 ext.high_confidence = score < threshold_null
             else:
-                mid = ext.source_chunk_id
-                if mid is None:
+                source_section_id = ext.source_section_id
+                score, resolved_section_id = _resolve_cited_section_score(
+                    ext.attribute_id,
+                    source_section_id,
+                    score_index,
+                )
+                if resolved_section_id is None:
                     ext.rerank_score = 0.0
                     ext.high_confidence = False
                     continue
                 attr_scores = score_index[ext.attribute_id]
-                score = float(attr_scores.get(mid, 0.0))
                 second_score = max(
-                    (float(s) for merged_id, s in attr_scores.items() if merged_id != mid),
+                    (
+                        float(s)
+                        for section_id, s in attr_scores.items()
+                        if section_id != resolved_section_id
+                    ),
                     default=0.0,
                 )
                 has_exact_attr_name = _source_contains_attribute_name(
                     attr_set.attributes[ext.attribute_id].attr_name,
-                    content_index[mid],
+                    content_index[resolved_section_id],
                 )
                 ext.rerank_score = score
                 ext.high_confidence = (

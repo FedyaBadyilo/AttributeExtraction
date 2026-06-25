@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from research.steps.attribute_grouping.domain.models import AttributeGroups, ClassAttributeSet
+from research.steps.retrieval.domain.models import MergedChunk
 from research.steps.reranking.domain.grouping.jaccard import compute_attribute_groups
 from research.steps.reranking.domain.models import (
     GroupedChunks,
@@ -13,15 +14,21 @@ from research.steps.reranking.domain.models import (
     RerankChunk,
 )
 
+ChunkKey = tuple[int, ...]
 
-def _merged_chunk_bodies_by_id(rerank_list: list[RerankAttribute]) -> dict[str, RerankChunk]:
-    """merged_chunk_id → RerankChunk (первое вхождение) для сборки групп."""
-    out: dict[str, RerankChunk] = {}
+
+def _merged_chunk_bodies_by_source_ids(rerank_list: list[RerankAttribute]) -> dict[ChunkKey, RerankChunk]:
+    """source_point_ids → RerankChunk (первое вхождение) для сборки групп."""
+    out: dict[ChunkKey, RerankChunk] = {}
     for ra in rerank_list:
         for rc in ra.rerank_chunks:
-            if rc.merged_chunk_id not in out:
-                out[rc.merged_chunk_id] = rc
+            if rc.source_point_ids not in out:
+                out[rc.source_point_ids] = rc
     return out
+
+
+def _as_merged_chunk(chunk: RerankChunk) -> MergedChunk:
+    return MergedChunk.model_validate(chunk.model_dump(exclude={"rerank_score"}))
 
 
 def _attr_to_source_point_ids(rerank_list: list[RerankAttribute]) -> dict[str, frozenset[int]]:
@@ -29,28 +36,13 @@ def _attr_to_source_point_ids(rerank_list: list[RerankAttribute]) -> dict[str, f
 
     Used for Jaccard: two attributes with overlapping Qdrant point IDs look at the
     same place in the document and should be grouped together. Using union of
-    source_point_ids (not merged_chunk_id sets) means partial window overlap is
-    correctly captured even when the same section produces different blocks.
+    source_point_ids means partial window overlap is correctly captured even
+    when the same section produces different blocks.
     """
     return {
         ra.attribute_id: frozenset().union(*(set(rc.source_point_ids) for rc in ra.rerank_chunks))
         for ra in rerank_list
     }
-
-
-def _rerank_score_matrix(rerank_list: list[RerankAttribute]) -> dict[str, dict[str, float]]:
-    return {
-        ra.attribute_id: {rc.merged_chunk_id: float(rc.rerank_score) for rc in ra.rerank_chunks}
-        for ra in rerank_list
-    }
-
-
-def _max_rerank_score(
-    merged_chunk_id: str,
-    attribute_ids: list[str],
-    score_matrix: dict[str, dict[str, float]],
-) -> float:
-    return max(float(score_matrix.get(aid, {}).get(merged_chunk_id, 0.0)) for aid in attribute_ids)
 
 
 def build_grouped_context_result(
@@ -59,10 +51,9 @@ def build_grouped_context_result(
     config: dict[str, Any],
     attr_groups: AttributeGroups,
 ) -> GroupedContextResult:
-    score_matrix = _rerank_score_matrix(rerank_by_attribute)
-    merged_chunks_by_id = _merged_chunk_bodies_by_id(rerank_by_attribute)
+    merged_chunks_by_source_ids = _merged_chunk_bodies_by_source_ids(rerank_by_attribute)
     attr_order = {
-        ra.attribute_id: [rc.merged_chunk_id for rc in ra.rerank_chunks] for ra in rerank_by_attribute
+        ra.attribute_id: [rc.source_point_ids for rc in ra.rerank_chunks] for ra in rerank_by_attribute
     }
     group_lists = compute_attribute_groups(
         _attr_to_source_point_ids(rerank_by_attribute),
@@ -73,18 +64,17 @@ def build_grouped_context_result(
 
     groups_out: list[GroupedChunks] = []
     for attr_ids in group_lists:
-        seen: set[str] = set()
-        deduped_ids: list[str] = []
+        seen: set[ChunkKey] = set()
+        deduped_keys: list[ChunkKey] = []
         for aid in attr_ids:
-            for cid in attr_order.get(aid, []):
-                if cid not in seen:
-                    seen.add(cid)
-                    deduped_ids.append(cid)
-        grouped_chunks: list[RerankChunk] = []
-        for cid in deduped_ids:
-            m = merged_chunks_by_id[cid]
-            sc = _max_rerank_score(cid, attr_ids, score_matrix)
-            grouped_chunks.append(m.model_copy(update={"rerank_score": sc}))
+            for chunk_key in attr_order.get(aid, []):
+                if chunk_key not in seen:
+                    seen.add(chunk_key)
+                    deduped_keys.append(chunk_key)
+        grouped_chunks: list[MergedChunk] = []
+        for chunk_key in deduped_keys:
+            m = merged_chunks_by_source_ids[chunk_key]
+            grouped_chunks.append(_as_merged_chunk(m))
         groups_out.append(GroupedChunks(attribute_ids=sorted(attr_ids), grouped_chunks=grouped_chunks))
 
     return GroupedContextResult(groups=groups_out, rerank_result=list(rerank_by_attribute))

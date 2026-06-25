@@ -8,10 +8,7 @@ from infra.qdrant import get_qdrant_client
 from qdrant_client import QdrantClient
 
 from research.steps.common.downstream_text import remove_attachment_placeholders
-from research.steps.retrieval.domain.merge.context_merge import (
-    compute_merged_chunk_id,
-    get_merged_chunks_for_attribute,
-)
+from research.steps.retrieval.domain.merge.context_merge import get_merged_chunks_for_attribute
 from research.steps.retrieval.domain.models import AttributeSearchResult, MergedChunk
 
 
@@ -46,10 +43,8 @@ def merge_context_chunks(
         )
         merged_chunks: list[MergedChunk] = []
         for merged_row in rows:
-            merged_id = compute_merged_chunk_id(merged_row.source_point_ids)
             merged_chunks.append(
                 MergedChunk(
-                    merged_chunk_id=merged_id,
                     source_point_ids=merged_row.source_point_ids,
                     display_point_id=merged_row.display_point_id,
                     content=remove_attachment_placeholders(merged_row.merged_text),

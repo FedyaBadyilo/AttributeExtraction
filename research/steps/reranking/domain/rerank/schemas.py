@@ -43,6 +43,6 @@ def build_attribute_rerank_response_model(num_chunks: int) -> type[BaseModel]:
     return AttributeRerankResponseDyn
 
 
-def chunk_numbers_to_merged_chunk_ids(chunks: list[MergedChunk]) -> dict[int, str]:
-    """Maps prompt chunk index 1..n to merged_chunk_id (same order as in build_user_prompt)."""
-    return {i: c.merged_chunk_id for i, c in enumerate(chunks, start=1)}
+def chunk_numbers_to_source_point_ids(chunks: list[MergedChunk]) -> dict[int, tuple[int, ...]]:
+    """Maps prompt chunk index 1..n to source_point_ids (same order as in build_user_prompt)."""
+    return {i: c.source_point_ids for i, c in enumerate(chunks, start=1)}

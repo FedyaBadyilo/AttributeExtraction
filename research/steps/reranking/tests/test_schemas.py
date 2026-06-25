@@ -2,17 +2,16 @@ from __future__ import annotations
 
 from research.steps.reranking.domain.rerank.schemas import (
     build_attribute_rerank_response_model,
-    chunk_numbers_to_merged_chunk_ids,
+    chunk_numbers_to_source_point_ids,
 )
 from research.steps.retrieval.domain.models import MergedChunk
 
 
-def _merged_chunk(merged_chunk_id: str, *, point_id: int = 1) -> MergedChunk:
+def _merged_chunk(label: str, *, point_id: int = 1) -> MergedChunk:
     return MergedChunk(
-        merged_chunk_id=merged_chunk_id,
         source_point_ids=[point_id],
         display_point_id=point_id,
-        content=f"content-{merged_chunk_id}",
+        content=f"content-{label}",
         header_path=["H1"],
         section_id=point_id,
     )
@@ -40,7 +39,11 @@ def test_build_attribute_rerank_response_model_enum_and_length() -> None:
     assert len(instance.scores) == 3
 
 
-def test_chunk_numbers_to_merged_chunk_ids_one_based_order() -> None:
-    chunks = [_merged_chunk("a"), _merged_chunk("b"), _merged_chunk("c")]
-    mapping = chunk_numbers_to_merged_chunk_ids(chunks)
-    assert mapping == {1: "a", 2: "b", 3: "c"}
+def test_chunk_numbers_to_source_point_ids_one_based_order() -> None:
+    chunks = [
+        _merged_chunk("a", point_id=1),
+        _merged_chunk("b", point_id=2),
+        _merged_chunk("c", point_id=3),
+    ]
+    mapping = chunk_numbers_to_source_point_ids(chunks)
+    assert mapping == {1: (1,), 2: (2,), 3: (3,)}

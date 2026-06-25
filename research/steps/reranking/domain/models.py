@@ -16,7 +16,7 @@ class RerankAttribute(BaseModel):
 
 class GroupedChunks(BaseModel):
     attribute_ids: list[str]
-    grouped_chunks: list[RerankChunk]
+    grouped_chunks: list[MergedChunk]
 
 
 class GroupedContextResult(BaseModel):

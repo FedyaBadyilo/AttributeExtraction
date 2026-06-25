@@ -1,6 +1,6 @@
 """Data models for retrieval step: hybrid hits and merged context blocks."""
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from research.steps.chunking.domain.models import ChunkMetadata
 
@@ -30,8 +30,7 @@ class AttributeSearchResult(BaseModel):
 class MergedChunk(BaseModel):
     """One merged context block after structure/table merge."""
 
-    merged_chunk_id: str = Field(description="Stable id: hash of sorted source_point_ids")
-    source_point_ids: list[int] = Field(description="Qdrant point ids included in content")
+    source_point_ids: tuple[int, ...] = Field(description="Canonical Qdrant point ids included in content")
     display_point_id: int = Field(description="Primary Qdrant point id for this merged block")
     content: str = Field(description="Merged markdown/text passed to downstream extraction")
     header_path: list[str] = Field(default_factory=list)
@@ -42,6 +41,11 @@ class MergedChunk(BaseModel):
             "equals display_point_id for structure hits."
         )
     )
+
+    @field_validator("source_point_ids", mode="before")
+    @classmethod
+    def _canonicalize_source_point_ids(cls, value: object) -> tuple[int, ...]:
+        return tuple(sorted({int(point_id) for point_id in value}))
 
 
 class RetrievalResult(BaseModel):

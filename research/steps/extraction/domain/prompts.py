@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from research.steps.attribute_grouping.domain.models import ClassAttribute
 from research.steps.common.downstream_text import sanitize_context_for_extraction
-from research.steps.reranking.domain.models import RerankChunk
+from research.steps.retrieval.domain.models import MergedChunk
 
 SYSTEM_INSTRUCTION = """# Role
 You are an attribute extraction system for technical specification documents (ТЗ).
@@ -88,7 +88,7 @@ def _build_attribute_block(index: int, attribute: ClassAttribute) -> str:
 
 
 def _format_context(
-    chunks: list[RerankChunk],
+    chunks: list[MergedChunk],
     *,
     priority_by_point_id: dict[int, int],
 ) -> str:

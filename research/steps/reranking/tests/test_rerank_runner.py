@@ -44,13 +44,14 @@ def _attr_set(attr_id: str = "attr1") -> ClassAttributeSet:
     )
 
 
-def _merged_chunk(merged_chunk_id: str, display_point_id: int | None = None) -> MergedChunk:
-    dp = display_point_id if display_point_id is not None else 1
+def _merged_chunk(label: str, display_point_id: int | None = None) -> MergedChunk:
+    dp = display_point_id
+    if dp is None:
+        dp = int(label[1:]) if label.startswith("c") and label[1:].isdigit() else 1
     return MergedChunk(
-        merged_chunk_id=merged_chunk_id,
         source_point_ids=[dp],
         display_point_id=dp,
-        content=f"content-{merged_chunk_id}",
+        content=f"content-{label}",
         header_path=["Section"],
         section_id=dp,
     )
@@ -104,7 +105,7 @@ def test_worker_exception_uses_fallback_top_k(
         priority_by_point_id={},
     )
     assert len(results[0].rerank_chunks) == 5
-    assert [rc.merged_chunk_id for rc in results[0].rerank_chunks] == [f"c{i}" for i in range(1, 6)]
+    assert [rc.content for rc in results[0].rerank_chunks] == [f"content-c{i}" for i in range(1, 6)]
     assert all(rc.rerank_score == 0.0 for rc in results[0].rerank_chunks)
 
 
@@ -149,6 +150,6 @@ def test_rerank_sorts_by_score_desc_then_truncates_top_k(
         priority_by_point_id={},
     )
     ordered = results[0].rerank_chunks
-    assert [rc.merged_chunk_id for rc in ordered] == ["c2", "c3"]
+    assert [rc.content for rc in ordered] == ["content-c2", "content-c3"]
     assert ordered[0].rerank_score == pytest.approx(0.9)
     assert ordered[1].rerank_score == pytest.approx(0.6)

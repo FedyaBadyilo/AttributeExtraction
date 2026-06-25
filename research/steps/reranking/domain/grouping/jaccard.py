@@ -1,4 +1,4 @@
-"""Semantic groups from attribute_grouping + Jaccard merge on merged_chunk_id sets."""
+"""Semantic groups from attribute_grouping + Jaccard merge on source point sets."""
 
 from __future__ import annotations
 
@@ -12,29 +12,29 @@ logger = logging.getLogger(__name__)
 
 def _chunk_union(
     group: list[str],
-    attr_to_merged_ids: dict[str, frozenset[str]],
-) -> frozenset[str]:
-    u: set[str] = set()
+    attr_to_source_point_ids: dict[str, frozenset[int]],
+) -> frozenset[int]:
+    u: set[int] = set()
     for aid in group:
-        u |= set(attr_to_merged_ids.get(aid, frozenset()))
+        u |= set(attr_to_source_point_ids.get(aid, frozenset()))
     return frozenset(u)
 
 
-def _jaccard(a: frozenset[str], b: frozenset[str]) -> float:
+def _jaccard(a: frozenset[int], b: frozenset[int]) -> float:
     if not a and not b:
         return 0.0
     union = len(a | b)
     return len(a & b) / union if union else 0.0
 
 
-def merge_groups_by_merged_chunk_jaccard(
+def merge_groups_by_source_point_jaccard(
     plan_groups: list[list[str]],
-    attr_to_merged_chunk_ids: dict[str, frozenset[str]],
+    attr_to_source_point_ids: dict[str, frozenset[int]],
     *,
     merge_chunk_jaccard_min: float,
     max_group_size: int,
 ) -> list[list[str]]:
-    """Greedily merge pairs of groups by Jaccard on merged-chunk id sets."""
+    """Greedily merge pairs of groups by Jaccard on source point id sets."""
     if not plan_groups:
         return []
     if max_group_size <= 1:
@@ -54,8 +54,8 @@ def merge_groups_by_merged_chunk_jaccard(
                 if not eligible_for_merge(G[i]) or not eligible_for_merge(G[j]):
                     continue
                 jac = _jaccard(
-                    _chunk_union(G[i], attr_to_merged_chunk_ids),
-                    _chunk_union(G[j], attr_to_merged_chunk_ids),
+                    _chunk_union(G[i], attr_to_source_point_ids),
+                    _chunk_union(G[j], attr_to_source_point_ids),
                 )
                 if jac <= merge_chunk_jaccard_min:
                     continue
@@ -78,27 +78,27 @@ def merge_groups_by_merged_chunk_jaccard(
 
 
 def compute_attribute_groups(
-    attr_to_merged_chunk_ids: dict[str, frozenset[str]],
+    attr_to_source_point_ids: dict[str, frozenset[int]],
     attributes_set: ClassAttributeSet,
     config: dict[str, Any],
     attr_groups: AttributeGroups,
 ) -> list[list[str]]:
     """Restrict semantic plan to present attributes, then Jaccard-merge groups."""
     _ = attributes_set
-    if not attr_to_merged_chunk_ids:
+    if not attr_to_source_point_ids:
         return []
 
     grouping_cfg = config["RERANKING"]["grouping"]
     merge_chunk_jaccard_min = float(grouping_cfg["merge_chunk_jaccard_min"])
     max_group_size = int(grouping_cfg["max_group_size"])
 
-    search_ids = set(attr_to_merged_chunk_ids.keys())
+    search_ids = set(attr_to_source_point_ids.keys())
     raw_groups = [[a for a in g.attr_ids if a in search_ids] for g in attr_groups.groups]
     raw_groups = [g for g in raw_groups if g]
 
-    merged = merge_groups_by_merged_chunk_jaccard(
+    merged = merge_groups_by_source_point_jaccard(
         raw_groups,
-        attr_to_merged_chunk_ids,
+        attr_to_source_point_ids,
         merge_chunk_jaccard_min=merge_chunk_jaccard_min,
         max_group_size=max_group_size,
     )

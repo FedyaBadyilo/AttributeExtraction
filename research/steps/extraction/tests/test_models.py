@@ -8,23 +8,23 @@ def test_null_value_clears_source_chunk_and_unit() -> None:
         attribute_id="a1",
         value=None,
         unit="kg",
-        source_chunk_id="chunk-1",
-        top_rerank_chunk_id="chunk-2",
+        source_section_id=1,
+        top_rerank_section_id=2,
     )
-    assert item.source_chunk_id is None
+    assert item.source_section_id is None
     assert item.unit is None
-    assert item.top_rerank_chunk_id == "chunk-2"
+    assert item.top_rerank_section_id == 2
 
 
-def test_set_value_clears_top_rerank_chunk_id() -> None:
+def test_set_value_clears_top_rerank_section_id() -> None:
     item = ExtractedAttributeItem(
         attribute_id="a1",
         value="X",
-        source_chunk_id="chunk-1",
-        top_rerank_chunk_id="chunk-2",
+        source_section_id=1,
+        top_rerank_section_id=2,
     )
-    assert item.top_rerank_chunk_id is None
-    assert item.source_chunk_id == "chunk-1"
+    assert item.top_rerank_section_id is None
+    assert item.source_section_id == 1
 
 
 def test_error_item_serializes() -> None:

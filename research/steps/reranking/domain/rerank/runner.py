@@ -19,31 +19,32 @@ from research.steps.reranking.domain.models import RerankAttribute, RerankChunk
 from research.steps.reranking.domain.rerank.prompts import build_system_prompt, build_user_prompt
 from research.steps.reranking.domain.rerank.schemas import (
     build_attribute_rerank_response_model,
-    chunk_numbers_to_merged_chunk_ids,
+    chunk_numbers_to_source_point_ids,
 )
 
 logger = logging.getLogger(__name__)
+ChunkKey = tuple[int, ...]
 
 
 def _merged_chunks_in_prompt_order(
-    merged_chunk_ids: list[str],
-    merged_chunks_by_id: dict[str, MergedChunk],
+    chunk_keys: list[ChunkKey],
+    merged_chunks_by_key: dict[ChunkKey, MergedChunk],
 ) -> list[MergedChunk]:
-    """Те же merged chunks и порядок, что уходят в build_user_prompt (пропуск id без записи в индексе)."""
+    """Те же merged chunks и порядок, что уходят в build_user_prompt."""
     return [
-        merged_chunks_by_id[merged_chunk_id]
-        for merged_chunk_id in merged_chunk_ids
-        if merged_chunk_id in merged_chunks_by_id
+        merged_chunks_by_key[chunk_key]
+        for chunk_key in chunk_keys
+        if chunk_key in merged_chunks_by_key
     ]
 
 
-def _index_merged_chunks_by_id(retrieval_results: list[RetrievalResult]) -> dict[str, MergedChunk]:
-    """Словарь merged_chunk_id → MergedChunk по всем атрибутам."""
-    merged_chunks_by_id: dict[str, MergedChunk] = {}
+def _index_merged_chunks_by_source_ids(retrieval_results: list[RetrievalResult]) -> dict[ChunkKey, MergedChunk]:
+    """Словарь source_point_ids → MergedChunk по всем атрибутам."""
+    merged_chunks_by_key: dict[ChunkKey, MergedChunk] = {}
     for r in retrieval_results:
         for m in r.merged_chunks:
-            merged_chunks_by_id[m.merged_chunk_id] = m
-    return merged_chunks_by_id
+            merged_chunks_by_key[m.source_point_ids] = m
+    return merged_chunks_by_key
 
 
 def rerank_merged_contexts(
@@ -73,28 +74,28 @@ def rerank_merged_contexts(
 
     langfuse_handler = get_langfuse_handler()
 
-    merged_chunks_by_id = _index_merged_chunks_by_id(retrieval_results)
+    merged_chunks_by_key = _index_merged_chunks_by_source_ids(retrieval_results)
     active = attr_set.attributes
 
-    new_order: dict[str, list[str]] = {}
-    rerank_scores: dict[str, dict[str, float]] = {}
+    new_order: dict[str, list[ChunkKey]] = {}
+    rerank_scores: dict[str, dict[ChunkKey, float]] = {}
 
-    attr_items = [(r.attribute_id, [m.merged_chunk_id for m in r.merged_chunks]) for r in retrieval_results]
-    pending_items: list[tuple[str, list[str]]] = []
-    for aid, merged_chunk_ids in attr_items:
-        if not merged_chunk_ids:
+    attr_items = [(r.attribute_id, [m.source_point_ids for m in r.merged_chunks]) for r in retrieval_results]
+    pending_items: list[tuple[str, list[ChunkKey]]] = []
+    for aid, chunk_keys in attr_items:
+        if not chunk_keys:
             new_order[aid] = []
             rerank_scores[aid] = {}
         else:
-            pending_items.append((aid, merged_chunk_ids))
+            pending_items.append((aid, chunk_keys))
 
-    def _apply_rerank_fallback(aid: str, merged_chunk_ids: list[str]) -> None:
-        new_order[aid] = merged_chunk_ids[:fallback_top_k]
+    def _apply_rerank_fallback(aid: str, chunk_keys: list[ChunkKey]) -> None:
+        new_order[aid] = chunk_keys[:fallback_top_k]
         rerank_scores[aid] = {
-            merged_chunk_id: 0.0 for merged_chunk_id in merged_chunk_ids
+            chunk_key: 0.0 for chunk_key in chunk_keys
         }
 
-    def _run_one(task: dict[str, Any]) -> tuple[str, list[str], Any]:
+    def _run_one(task: dict[str, Any]) -> tuple[str, list[ChunkKey], Any]:
         try:
             bound = llm.with_structured_output(
                 task["response_model"],
@@ -102,10 +103,10 @@ def rerank_merged_contexts(
                 method="function_calling",
             )
             resp = bound.invoke(task["messages"], **task["invoke_config"])
-            return task["aid"], task["merged_chunk_ids"], resp
+            return task["aid"], task["chunk_keys"], resp
         except Exception as e:
             logger.warning("Rerank fallback for %s: %s", task["aid"], e)
-            return task["aid"], task["merged_chunk_ids"], {"fallback_pre_rerank_order": True}
+            return task["aid"], task["chunk_keys"], {"fallback_pre_rerank_order": True}
 
     with CompletionProgressCallback(
         len(pending_items),
@@ -113,9 +114,9 @@ def rerank_merged_contexts(
         unit="attr",
     ) as progress_cb:
         tasks: list[dict[str, Any]] = []
-        for aid, merged_chunk_ids in pending_items:
+        for aid, chunk_keys in pending_items:
             attr = active[aid]
-            chunks = _merged_chunks_in_prompt_order(merged_chunk_ids, merged_chunks_by_id)
+            chunks = _merged_chunks_in_prompt_order(chunk_keys, merged_chunks_by_key)
 
             user_prompt = build_user_prompt(
                 attr_name=attr.attr_name,
@@ -144,7 +145,7 @@ def rerank_merged_contexts(
             tasks.append(
                 {
                     "aid": aid,
-                    "merged_chunk_ids": merged_chunk_ids,
+                    "chunk_keys": chunk_keys,
                     "response_model": response_model,
                     "messages": messages,
                     "invoke_config": invoke_config,
@@ -154,9 +155,9 @@ def rerank_merged_contexts(
         with ThreadPoolExecutor(max_workers=max_concurrent) as executor:
             task_results = list(executor.map(_run_one, tasks))
 
-    for aid, merged_chunk_ids, resp in task_results:
+    for aid, chunk_keys, resp in task_results:
         if isinstance(resp, dict) and resp.get("fallback_pre_rerank_order"):
-            _apply_rerank_fallback(aid, merged_chunk_ids)
+            _apply_rerank_fallback(aid, chunk_keys)
             continue
 
         try:
@@ -172,38 +173,38 @@ def rerank_merged_contexts(
             else:
                 parsed = resp
 
-            chunks_for_attr = _merged_chunks_in_prompt_order(merged_chunk_ids, merged_chunks_by_id)
-            chunk_no_to_merged_id = chunk_numbers_to_merged_chunk_ids(chunks_for_attr)
-            scored_map: dict[str, float] = {
-                chunk_no_to_merged_id[it.chunk_number]: it.relevance_score for it in parsed.scores
+            chunks_for_attr = _merged_chunks_in_prompt_order(chunk_keys, merged_chunks_by_key)
+            chunk_no_to_source_ids = chunk_numbers_to_source_point_ids(chunks_for_attr)
+            scored_map: dict[ChunkKey, float] = {
+                chunk_no_to_source_ids[it.chunk_number]: it.relevance_score for it in parsed.scores
             }
-            missing_ids = [
-                merged_chunk_id
-                for merged_chunk_id in merged_chunk_ids
-                if merged_chunk_id not in scored_map
+            missing_keys = [
+                chunk_key
+                for chunk_key in chunk_keys
+                if chunk_key not in scored_map
             ]
-            if missing_ids:
+            if missing_keys:
                 raise ValueError(
-                    f"Reranker returned incomplete scores for {aid}, missing: {missing_ids}"
+                    f"Reranker returned incomplete scores for {aid}, missing: {missing_keys}"
                 )
 
             pos = {
-                merged_chunk_id: i
-                for i, merged_chunk_id in enumerate(merged_chunk_ids)
+                chunk_key: i
+                for i, chunk_key in enumerate(chunk_keys)
             }
             ordered = sorted(
-                merged_chunk_ids,
-                key=lambda merged_chunk_id: (
-                    -scored_map[merged_chunk_id],
-                    pos[merged_chunk_id],
+                chunk_keys,
+                key=lambda chunk_key: (
+                    -scored_map[chunk_key],
+                    pos[chunk_key],
                 ),
             )
             ordered = ordered[: max(top_k, 0)]
 
             new_order[aid] = ordered
             rerank_scores[aid] = {
-                merged_chunk_id: scored_map[merged_chunk_id]
-                for merged_chunk_id in merged_chunk_ids
+                chunk_key: scored_map[chunk_key]
+                for chunk_key in chunk_keys
             }
         except Exception as e:
             logger.warning(
@@ -212,19 +213,19 @@ def rerank_merged_contexts(
                 e,
                 fallback_top_k,
             )
-            _apply_rerank_fallback(aid, merged_chunk_ids)
+            _apply_rerank_fallback(aid, chunk_keys)
 
     out: list[RerankAttribute] = []
     for r in retrieval_results:
         aid = r.attribute_id
-        ordered_ids = new_order.get(aid, [m.merged_chunk_id for m in r.merged_chunks])
+        ordered_keys = new_order.get(aid, [m.source_point_ids for m in r.merged_chunks])
         scores_for_aid = rerank_scores.get(aid, {})
         rcs: list[RerankChunk] = []
-        for merged_chunk_id in ordered_ids:
-            if merged_chunk_id not in merged_chunks_by_id:
+        for chunk_key in ordered_keys:
+            if chunk_key not in merged_chunks_by_key:
                 continue
-            m = merged_chunks_by_id[merged_chunk_id]
-            sc = float(scores_for_aid.get(merged_chunk_id, 0.0))
+            m = merged_chunks_by_key[chunk_key]
+            sc = float(scores_for_aid.get(chunk_key, 0.0))
             rcs.append(RerankChunk(**m.model_dump(), rerank_score=sc))
         out.append(RerankAttribute(attribute_id=aid, rerank_chunks=rcs))
 
