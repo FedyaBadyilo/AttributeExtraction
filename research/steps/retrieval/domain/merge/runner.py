@@ -22,9 +22,8 @@ def merge_context_chunks(
     """Return one merged-chunk list per search row (same order)."""
     qdrant = qdrant or get_qdrant_client(config)
     retrieval_cfg = config.get("RETRIEVAL", {})
-    max_table_chars = int(retrieval_cfg.get("max_table_chars", 2000))
-    max_merged_chars_structure = int(retrieval_cfg.get("max_merged_chars_structure", 3000))
-    max_merged_chars_table = int(retrieval_cfg.get("max_merged_chars_table", 8000))
+    expansion_char_budget_structure = int(retrieval_cfg["expansion_char_budget_structure"])
+    expansion_char_budget_table = int(retrieval_cfg["expansion_char_budget_table"])
 
     out: list[list[MergedChunk]] = []
 
@@ -37,9 +36,8 @@ def merge_context_chunks(
             row.chunks,
             qdrant,
             collection_name,
-            max_table_chars=max_table_chars,
-            max_merged_chars_structure=max_merged_chars_structure,
-            max_merged_chars_table=max_merged_chars_table,
+            expansion_char_budget_structure=expansion_char_budget_structure,
+            expansion_char_budget_table=expansion_char_budget_table,
         )
         merged_chunks: list[MergedChunk] = []
         for merged_row in rows:

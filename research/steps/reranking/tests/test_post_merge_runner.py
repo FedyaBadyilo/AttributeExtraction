@@ -54,6 +54,7 @@ def test_rebuild_grouped_chunks_unions_table_point_ids() -> None:
     def _fake_build(sec_id: int, table_ids: list[int], qdrant, collection_name, **kwargs) -> MergedChunkRow:
         assert sec_id == section_id
         assert set(table_ids) == {1, 2, 3}
+        assert kwargs == {"expansion_char_budget": None}
         return MergedChunkRow(
             display_point_id=section_id,
             merged_text="rebuilt-content",

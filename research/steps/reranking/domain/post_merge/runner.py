@@ -15,7 +15,7 @@ def rebuild_grouped_chunks(
     qdrant: QdrantClient,
     collection_name: str,
 ) -> GroupedContextResult:
-    """Rebuild merged chunks after Jaccard grouping without budget limits."""
+    """Rebuild merged chunks after Jaccard grouping from already selected table ids."""
     updated_groups: list[GroupedChunks] = []
 
     for group in grouped_result.groups:
@@ -38,8 +38,7 @@ def rebuild_grouped_chunks(
                 table_ids,
                 qdrant,
                 collection_name,
-                max_table_chars=0,
-                max_merged_chars=None,
+                expansion_char_budget=None,
             )
             original = original_by_section[section_id]
             rebuilt_chunks.append(

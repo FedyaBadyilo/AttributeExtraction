@@ -116,25 +116,7 @@ def _get_table_splits_sorted(
     ]
 
 
-def _take_table_head(
-    splits: list[tuple[int, str]],
-    max_chars: int,
-) -> tuple[list[int], str]:
-    """Take splits from the start of a table up to max_chars."""
-    included_ids: list[int] = []
-    included_parts: list[str] = []
-    total = 0
-    for point_id, content in splits:
-        cost = len(content) + (1 if included_parts else 0)
-        if total + cost > max_chars:
-            break
-        included_ids.append(point_id)
-        included_parts.append(content)
-        total += cost
-    return included_ids, "\n".join(included_parts)
-
-
-def _fetch_mandatory_table_chunks(
+def _fetch_selected_table_chunks(
     qdrant: QdrantClient,
     collection_name: str,
     point_ids: list[int],
@@ -241,29 +223,26 @@ def _merged_len_after_table_replace(merged: str, placeholder: str, table_content
 
 def _select_expanded_table_splits(
     all_splits_indexed: list[IndexedSplit],
-    mandatory: list[IndexedSplit],
+    selected: list[IndexedSplit],
     *,
-    max_merged_chars: int | None,
+    expansion_char_budget: int,
     merged: str,
     placeholder: str,
 ) -> list[IndexedSplit]:
-    """Expand outward from each mandatory split index (Variant A)."""
+    """Expand outward from each selected split while the merged chunk fits."""
     index_to_split = {idx: (idx, pid, content) for idx, pid, content in all_splits_indexed}
-    mandatory_indices = {idx for idx, _, _ in mandatory}
-    included_indices = set(mandatory_indices)
-
-    if max_merged_chars is None:
-        return sorted([index_to_split[i] for i in included_indices], key=lambda x: x[0])
+    selected_indices = {idx for idx, _, _ in selected}
+    included_indices = set(selected_indices)
 
     def _fits(indices: set[int]) -> bool:
         splits = sorted([index_to_split[i] for i in indices], key=lambda x: x[0])
         table_content, _ = _join_splits_with_header_dedup(splits)
-        return _merged_len_after_table_replace(merged, placeholder, table_content) <= max_merged_chars
+        return _merged_len_after_table_replace(merged, placeholder, table_content) <= expansion_char_budget
 
     min_idx = min(index_to_split)
     max_idx = max(index_to_split)
 
-    for seed_idx in sorted(mandatory_indices):
+    for seed_idx in sorted(selected_indices):
         left = seed_idx - 1
         right = seed_idx + 1
         while left >= min_idx or right <= max_idx:
@@ -288,6 +267,24 @@ def _select_expanded_table_splits(
     return sorted([index_to_split[i] for i in included_indices], key=lambda x: x[0])
 
 
+def _select_optional_table_splits(
+    all_splits_indexed: list[IndexedSplit],
+    *,
+    expansion_char_budget: int,
+    merged: str,
+    placeholder: str,
+) -> list[IndexedSplit]:
+    """Take optional table splits in table order while the merged chunk fits."""
+    included: list[IndexedSplit] = []
+    for split in all_splits_indexed:
+        trial = [*included, split]
+        table_content, _ = _join_splits_with_header_dedup(trial)
+        if _merged_len_after_table_replace(merged, placeholder, table_content) > expansion_char_budget:
+            break
+        included = trial
+    return included
+
+
 class MergedChunkRow(BaseModel):
     """One merged row from retrieval hits."""
 
@@ -300,21 +297,20 @@ class MergedChunkRow(BaseModel):
 
 def build_merged_section(
     section_id: int,
-    mandatory_table_point_ids: list[int],
+    selected_table_point_ids: list[int],
     qdrant: QdrantClient,
     collection_name: str,
     *,
-    max_table_chars: int,
-    max_merged_chars: int | None = None,
+    expansion_char_budget: int | None,
 ) -> MergedChunkRow:
     """Build one merged section block from structure and table splits."""
     structure_content, table_uids, header_path = _get_structure_chunk(
         qdrant, collection_name, section_id
     )
-    mandatory_rows = _fetch_mandatory_table_chunks(qdrant, collection_name, mandatory_table_point_ids)
-    mandatory_by_uid: dict[str, list[IndexedSplit]] = defaultdict(list)
-    for table_uid, table_chunk_index, point_id, content in mandatory_rows:
-        mandatory_by_uid[table_uid].append((table_chunk_index, point_id, content))
+    selected_rows = _fetch_selected_table_chunks(qdrant, collection_name, selected_table_point_ids)
+    selected_by_uid: dict[str, list[IndexedSplit]] = defaultdict(list)
+    for table_uid, table_chunk_index, point_id, content in selected_rows:
+        selected_by_uid[table_uid].append((table_chunk_index, point_id, content))
 
     merged = structure_content
     source_ids: list[int] = [section_id]
@@ -322,32 +318,38 @@ def build_merged_section(
     for uid in table_uids:
         placeholder = TABLE_PLACEHOLDER_TEMPLATE.format(uid)
         if placeholder not in merged:
-            if uid in mandatory_by_uid:
+            if uid in selected_by_uid:
                 raise ValueError(
-                    f"Mandatory table placeholder missing in structure section_id={section_id} "
+                    f"Selected table placeholder missing in structure section_id={section_id} "
                     f"for table_uid={uid}"
                 )
             continue
 
-        if uid not in mandatory_by_uid:
-            if max_merged_chars is not None:
+        if uid not in selected_by_uid:
+            if expansion_char_budget is not None:
                 splits_indexed = _get_table_splits_sorted(qdrant, collection_name, uid)
-                splits = [(pid, content) for _, pid, content in splits_indexed]
-                included_ids, table_content = _take_table_head(splits, max_table_chars)
-                if table_content and _merged_len_after_table_replace(merged, placeholder, table_content) <= max_merged_chars:
-                    merged = merged.replace(placeholder, table_content)
-                    source_ids.extend(included_ids)
+                included_splits = _select_optional_table_splits(
+                    splits_indexed,
+                    expansion_char_budget=expansion_char_budget,
+                    merged=merged,
+                    placeholder=placeholder,
+                )
+                table_content, included_ids = _join_splits_with_header_dedup(included_splits)
+                source_ids.extend(included_ids)
+                merged = merged.replace(placeholder, table_content)
+            else:
+                merged = merged.replace(placeholder, "")
             continue
 
-        all_splits_indexed = _get_table_splits_sorted(qdrant, collection_name, uid)
-        mandatory_splits = sorted(mandatory_by_uid[uid], key=lambda x: x[0])
-        if max_merged_chars is None:
-            included_splits = all_splits_indexed
+        selected_splits = sorted(selected_by_uid[uid], key=lambda x: x[0])
+        if expansion_char_budget is None:
+            included_splits = selected_splits
         else:
+            all_splits_indexed = _get_table_splits_sorted(qdrant, collection_name, uid)
             included_splits = _select_expanded_table_splits(
                 all_splits_indexed,
-                mandatory_splits,
-                max_merged_chars=max_merged_chars,
+                selected_splits,
+                expansion_char_budget=expansion_char_budget,
                 merged=merged,
                 placeholder=placeholder,
             )
@@ -355,11 +357,11 @@ def build_merged_section(
         merged = merged.replace(placeholder, table_content)
         source_ids.extend(included_ids)
 
-    missing_mandatory = set(mandatory_table_point_ids) - set(source_ids)
-    if missing_mandatory:
+    missing_selected = set(selected_table_point_ids) - set(source_ids)
+    if missing_selected:
         raise ValueError(
-            f"Mandatory table point ids not merged for section_id={section_id}: "
-            f"{sorted(missing_mandatory)}"
+            f"Selected table point ids not merged for section_id={section_id}: "
+            f"{sorted(missing_selected)}"
         )
 
     return MergedChunkRow(
@@ -376,9 +378,8 @@ def get_merged_chunks_for_attribute(
     qdrant: QdrantClient,
     collection_name: str,
     *,
-    max_table_chars: int,
-    max_merged_chars_structure: int,
-    max_merged_chars_table: int,
+    expansion_char_budget_structure: int,
+    expansion_char_budget_table: int,
 ) -> list[MergedChunkRow]:
     """Build one merged block per section from search hits."""
     sections: dict[int, list[ChunkHit]] = defaultdict(list)
@@ -404,12 +405,12 @@ def get_merged_chunks_for_attribute(
             c.payload.metadata.chunk_type == ChunkMetadataBase.CHUNK_TYPE_TABLE
             for c in section_chunks
         )
-        max_merged_chars = (
-            max_merged_chars_table
+        expansion_char_budget = (
+            expansion_char_budget_table
             if has_structure and has_table
-            else max_merged_chars_structure
+            else expansion_char_budget_structure
         )
-        mandatory_table_ids = [
+        selected_table_ids = [
             c.id
             for c in section_chunks
             if c.payload.metadata.chunk_type == ChunkMetadataBase.CHUNK_TYPE_TABLE
@@ -417,11 +418,10 @@ def get_merged_chunks_for_attribute(
         result.append(
             build_merged_section(
                 section_id,
-                mandatory_table_ids,
+                selected_table_ids,
                 qdrant,
                 collection_name,
-                max_table_chars=max_table_chars,
-                max_merged_chars=max_merged_chars,
+                expansion_char_budget=expansion_char_budget,
             )
         )
 

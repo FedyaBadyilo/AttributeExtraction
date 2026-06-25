@@ -72,9 +72,8 @@ RETRIEVAL:
   prefetch_limit_dense: 20
   prefetch_limit_bm25: 20
   limit: 10
-  max_table_chars: 2000
-  max_merged_chars_structure: 3000
-  max_merged_chars_table: 8000
+  expansion_char_budget_structure: 3000
+  expansion_char_budget_table: 8000
 
 RERANKING:
   rerank:
