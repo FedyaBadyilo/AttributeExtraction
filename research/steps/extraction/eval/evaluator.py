@@ -3,16 +3,18 @@ from __future__ import annotations
 import json
 import tempfile
 from collections import Counter, OrderedDict
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 from research.steps.attribute_grouping.domain.models import ClassAttribute
 from research.steps.extraction.domain.models import ExtractedAttributesDocument
 from research.steps.extraction.eval.matching import (
-    StringJudge,
     confidence_label,
     label_for_case,
     match_values,
+    needs_string_judge,
 )
 from research.steps.extraction.eval.models import (
     EvalAttribute,
@@ -20,8 +22,15 @@ from research.steps.extraction.eval.models import (
     EvalSummary,
     GroundTruthSlot,
     PredictionSlot,
+    SlotKey,
     StringJudgeCase,
+    UnitJudgeCase,
 )
+
+StringJudge = Callable[[StringJudgeCase], bool]
+UnitJudge = Callable[[UnitJudgeCase], bool]
+
+_JudgeCaseT = TypeVar("_JudgeCaseT")
 
 _CLASS_ATTR_FIELDS = frozenset(ClassAttribute.model_fields)
 _CORRECT_LABELS = frozenset({"TP", "TN"})
@@ -118,16 +127,108 @@ def load_predictions_for_universe(source_dir: Path, eos_ids: list[int]) -> dict[
     return predictions
 
 
+def _slot_key(eos_id: int, attr_id: str) -> SlotKey:
+    return eos_id, attr_id
+
+
+def collect_string_judge_cases(
+    *,
+    universe: list[EvalAttribute],
+    gt_index: dict[SlotKey, GroundTruthSlot],
+    predictions_by_eos: dict[int, dict[str, PredictionSlot]],
+) -> list[StringJudgeCase]:
+    cases: list[StringJudgeCase] = []
+    for slot in universe:
+        key = _slot_key(slot.eos_id, slot.attr_id)
+        gt = gt_index[key]
+        pred = predictions_by_eos[slot.eos_id][slot.attr_id]
+        if not needs_string_judge(
+            gt_value=gt.value,
+            pred_value=pred.value,
+            attr_type=slot.attr_type,
+        ):
+            continue
+        cases.append(
+            StringJudgeCase(
+                eos_id=slot.eos_id,
+                attr_id=slot.attr_id,
+                attr_name=slot.attr_name,
+                gt_value=str(gt.value),
+                pred_value=str(pred.value),
+                raw_quote=pred.raw_quote,
+            )
+        )
+    return cases
+
+
+def collect_unit_judge_cases(
+    *,
+    universe: list[EvalAttribute],
+    gt_index: dict[SlotKey, GroundTruthSlot],
+    predictions_by_eos: dict[int, dict[str, PredictionSlot]],
+    string_verdicts: dict[SlotKey, bool],
+) -> list[UnitJudgeCase]:
+    _ = (universe, gt_index, predictions_by_eos, string_verdicts)
+    return []
+
+
+def _resolve_judge_cases(
+    cases: list[_JudgeCaseT],
+    judge: Callable[[_JudgeCaseT], bool],
+    *,
+    max_workers: int,
+    key_fn: Callable[[_JudgeCaseT], SlotKey],
+) -> dict[SlotKey, bool]:
+    if not cases:
+        return {}
+
+    def _run_one(case: _JudgeCaseT) -> tuple[SlotKey, bool]:
+        return key_fn(case), judge(case)
+
+    with ThreadPoolExecutor(max_workers=max_workers) as executor:
+        pairs = list(executor.map(_run_one, cases))
+    return dict(pairs)
+
+
+def resolve_string_judges(
+    cases: list[StringJudgeCase],
+    judge: StringJudge,
+    *,
+    max_workers: int,
+) -> dict[SlotKey, bool]:
+    return _resolve_judge_cases(
+        cases,
+        judge,
+        max_workers=max_workers,
+        key_fn=lambda case: _slot_key(case.eos_id, case.attr_id),
+    )
+
+
+def resolve_unit_judges(
+    cases: list[UnitJudgeCase],
+    judge: UnitJudge,
+    *,
+    max_workers: int,
+) -> dict[SlotKey, bool]:
+    return _resolve_judge_cases(
+        cases,
+        judge,
+        max_workers=max_workers,
+        key_fn=lambda case: _slot_key(case.eos_id, case.attr_id),
+    )
+
+
 def build_eval_rows(
     *,
     universe: list[EvalAttribute],
-    gt_index: dict[tuple[int, str], GroundTruthSlot],
+    gt_index: dict[SlotKey, GroundTruthSlot],
     predictions_by_eos: dict[int, dict[str, PredictionSlot]],
-    string_judge: StringJudge | None,
+    string_verdicts: dict[SlotKey, bool] | None = None,
 ) -> list[EvalRow]:
     rows: list[EvalRow] = []
+    string_verdicts = string_verdicts or {}
     for slot in universe:
-        key = (slot.eos_id, slot.attr_id)
+        key = _slot_key(slot.eos_id, slot.attr_id)
         if key not in gt_index:
             raise ValueError(
                 f"Missing GT row for for_extraction slot eos_id={slot.eos_id}, "
@@ -141,21 +242,12 @@ def build_eval_rows(
 
         gt = gt_index[key]
         pred = predictions[slot.attr_id]
-        judge_case = None
-        if gt.value is not None and pred.value is not None:
-            judge_case = StringJudgeCase(
-                attr_id=slot.attr_id,
-                attr_name=slot.attr_name,
-                gt_value=str(gt.value),
-                pred_value=str(pred.value),
-                raw_quote=pred.raw_quote,
-            )
+        string_judge_verdict = string_verdicts.get(key)
         match = match_values(
             gt_value=gt.value,
             pred_value=pred.value,
             attr_type=slot.attr_type,
-            judge_case=judge_case,
-            string_judge=string_judge,
+            string_judge_verdict=string_judge_verdict,
         )
         base_label = label_for_case(gt.value, pred.value, match.is_match)
         conf_label = confidence_label(pred.high_confidence)

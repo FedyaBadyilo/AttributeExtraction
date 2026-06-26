@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Callable
 from typing import Any
 
 from research.steps.attribute_grouping.domain.models import AttrType
@@ -10,10 +9,7 @@ from research.steps.extraction.eval.models import (
     BaseLabel,
     ConfidenceLabel,
     MatchResult,
-    StringJudgeCase,
 )
-
-StringJudge = Callable[[StringJudgeCase], bool]
 
 _WS_RE = re.compile(r"\s+")
 _RANGE_SEPARATOR = "‡"
@@ -55,6 +51,21 @@ def _edit_distance(left: str, right: str) -> int:
 
 def _normalize_string(value: str) -> str:
     return _WS_RE.sub(" ", value.replace("\u00a0", " ")).strip()
+
+
+def needs_string_judge(*, gt_value: Any, pred_value: Any, attr_type: AttrType) -> bool:
+    if gt_value is None or pred_value is None:
+        return False
+    if attr_type in (
+        AttrType.NUMBER,
+        AttrType.RANGE,
+        AttrType.ENUM,
+        AttrType.ENUM_LIST,
+        AttrType.BOOL,
+    ):
+        return False
+    deterministic_match, _ = _matches_string_deterministic(str(gt_value), str(pred_value))
+    return not deterministic_match
 
 
 def _matches_string_deterministic(gt_value: str, pred_value: str) -> tuple[bool, str]:
@@ -124,8 +135,7 @@ def match_values(
     gt_value: Any,
     pred_value: Any,
     attr_type: AttrType,
-    judge_case: StringJudgeCase | None = None,
-    string_judge: StringJudge | None = None,
+    string_judge_verdict: bool | None = None,
 ) -> MatchResult:
     if gt_value is None and pred_value is None:
         return MatchResult(value_match=True, is_match=True, match_method="both_null")
@@ -176,11 +186,10 @@ def match_values(
     if deterministic_match:
         return MatchResult(value_match=True, is_match=True, match_method=method)
 
-    if string_judge is not None and judge_case is not None:
-        judge_match = string_judge(judge_case)
+    if string_judge_verdict is not None:
         return MatchResult(
-            value_match=judge_match,
-            is_match=judge_match,
+            value_match=string_judge_verdict,
+            is_match=string_judge_verdict,
             match_method="string_llm_judge",
             string_judge_used=True,
         )

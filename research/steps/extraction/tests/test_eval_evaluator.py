@@ -53,7 +53,6 @@ def test_compute_metrics_priority_and_values() -> None:
         universe=universe,
         gt_index=gt,
         predictions_by_eos=predictions,
-        string_judge=None,
     )
     metrics = compute_metrics(rows)
 
@@ -115,7 +114,6 @@ def test_missing_gt_row_fails_fast() -> None:
             universe=universe,
             gt_index={},
             predictions_by_eos={1: {"a1": _prediction("a1", None, high_confidence=False)}},
-            string_judge=None,
         )
 
 
@@ -150,30 +148,14 @@ def test_adapter_smoke_without_default_llm(monkeypatch: pytest.MonkeyPatch, tmp_
         lambda: [{"gid": 1, "attr_id": "a1", "attr_name": "A1", "value": "x"}],
     )
     monkeypatch.setattr(
-        "research.steps.extraction.eval.adapter.get_config_and_env",
-        lambda: {
-            "EXTRACTION": {
-                "llm_model_key": "base_llm",
-                "confidence": {
-                    "threshold_value": 1.0,
-                    "threshold_null": 0.5,
-                    "max_second_score": 0.5,
-                },
-            },
-            "MODELS": {"base_llm": {"model": "test-model"}},
-        },
+        "research.steps.extraction.eval.adapter._pipeline_params_from_config",
+        lambda: {"EXTRACTION.llm_model_key": "base_llm"},
     )
 
     result = ExtractionEvalAdapter(use_default_string_judge=False).evaluate(source)
 
     assert result.metrics["accuracy"] == 1
     assert result.metrics["count"] == 1
-    assert result.params == {
-        "EXTRACTION.llm_model_key": "base_llm",
-        "EXTRACTION.llm_model": "test-model",
-        "EXTRACTION.confidence.threshold_value": "1.0",
-        "EXTRACTION.confidence.threshold_null": "0.5",
-        "EXTRACTION.confidence.max_second_score": "0.5",
-    }
+    assert result.params == {"EXTRACTION.llm_model_key": "base_llm"}
     assert "rows.jsonl" in result.artifacts
     assert "summary.json" in result.artifacts

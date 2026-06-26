@@ -6,19 +6,6 @@ from research.steps.extraction.eval.matching import (
     label_for_case,
     match_values,
 )
-from research.steps.extraction.eval.models import StringJudgeCase
-
-
-class FakeJudge:
-    def __init__(self, result: bool) -> None:
-        self.result = result
-        self.call_count = 0
-
-    def __call__(self, case: StringJudgeCase) -> bool:
-        self.call_count += 1
-        return self.result
-
-
 def test_label_for_case() -> None:
     assert label_for_case(None, None, True) == "TN"
     assert label_for_case(None, "x", False) == "FP_1"
@@ -58,22 +45,13 @@ def test_enum_list_match_ignores_order() -> None:
 
 
 def test_string_judge_used_for_complex_string() -> None:
-    judge = FakeJudge(result=True)
-    case = StringJudgeCase(
-        attr_id="a1",
-        attr_name="Attr",
+    result = match_values(
         gt_value="Общество с ограниченной ответственностью Ромашка",
         pred_value="ООО Ромашка",
-    )
-
-    result = match_values(
-        gt_value=case.gt_value,
-        pred_value=case.pred_value,
         attr_type=AttrType.STRING,
-        judge_case=case,
-        string_judge=judge,
+        string_judge_verdict=True,
     )
 
     assert result.is_match
     assert result.string_judge_used
-    assert judge.call_count == 1
+    assert result.match_method == "string_llm_judge"

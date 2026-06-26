@@ -3,6 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from infra.config import get_config_and_env
+from infra.llm.callbacks import CompletionProgressCallback
+from infra.llm_observability.langfuse import get_langfuse_handler
 from infra.research_eval.types import BaseEvalAdapter, EvalResult
 from research.datasets.access import (
     load_class_attribute_sets,
@@ -10,16 +12,18 @@ from research.datasets.access import (
     load_ground_truth,
 )
 from research.steps.extraction.eval.evaluator import (
+    StringJudge,
     build_eval_rows,
     build_eval_universe,
     build_ground_truth_index,
+    collect_string_judge_cases,
     compute_metrics,
     load_predictions_for_universe,
+    resolve_string_judges,
     write_artifacts,
 )
 from research.steps.extraction.eval.judges import LLMStringJudge
-from research.steps.extraction.eval.matching import StringJudge
-from research.steps.extraction.eval.models import EvalSummary
+from research.steps.extraction.eval.models import EvalSummary, SlotKey, StringJudgeCase
 
 
 def _as_param_value(value: object) -> str:
@@ -168,40 +172,37 @@ class ExtractionEvalAdapter(BaseEvalAdapter):
         self._string_judge = string_judge
         self._use_default_string_judge = use_default_string_judge
 
-    def _build_eval_rows_with_default_judge(
+    def _resolve_string_verdicts(
         self,
+        string_cases: list[StringJudgeCase],
         *,
-        universe,
-        gt_index,
-        predictions_by_eos,
-    ):
-        judge_case_count = count_string_judge_cases(
-            universe=universe,
-            gt_index=gt_index,
-            predictions_by_eos=predictions_by_eos,
-        )
-        if judge_case_count == 0:
-            return build_eval_rows(
-                universe=universe,
-                gt_index=gt_index,
-                predictions_by_eos=predictions_by_eos,
-                string_judge=None,
-            ), None
+        max_workers: int,
+    ) -> tuple[dict[SlotKey, bool], int]:
+        if not string_cases:
+            return {}, 0
+
+        if self._string_judge is not None:
+            verdicts = resolve_string_judges(
+                string_cases,
+                self._string_judge,
+                max_workers=max_workers,
+            )
+            return verdicts, len(string_cases)
 
         langfuse_handler = get_langfuse_handler()
         with CompletionProgressCallback(
-            judge_case_count,
+            len(string_cases),
             desc="Eval judge",
             unit="case",
         ) as progress:
             callbacks = [h for h in [langfuse_handler, progress] if h is not None]
-            string_judge = LLMStringJudge(callbacks=callbacks)
-            return build_eval_rows(
-                universe=universe,
-                gt_index=gt_index,
-                predictions_by_eos=predictions_by_eos,
-                string_judge=string_judge,
-            ), string_judge
+            llm_judge = LLMStringJudge(callbacks=callbacks)
+            verdicts = resolve_string_judges(
+                string_cases,
+                llm_judge,
+                max_workers=max_workers,
+            )
+        return verdicts, llm_judge.call_count
 
     def evaluate(self, source: str | Path) -> EvalResult:
         source_dir = Path(source)
@@ -211,25 +212,33 @@ class ExtractionEvalAdapter(BaseEvalAdapter):
         eos_ids = sorted({slot.eos_id for slot in universe})
         predictions_by_eos = load_predictions_for_universe(source_dir, eos_ids)
 
-        string_judge: StringJudge | None = self._string_judge
-        if string_judge is None and self._use_default_string_judge:
-            rows, string_judge = self._build_eval_rows_with_default_judge(
-                universe=universe,
-                gt_index=gt_index,
-                predictions_by_eos=predictions_by_eos,
+        string_cases = collect_string_judge_cases(
+            universe=universe,
+            gt_index=gt_index,
+            predictions_by_eos=predictions_by_eos,
+        )
+        string_verdicts: dict[SlotKey, bool] = {}
+        string_judge_call_count = 0
+
+        if string_cases and (self._string_judge is not None or self._use_default_string_judge):
+            config = get_config_and_env()
+            max_workers = int(config["EXTRACTION"]["max_concurrent_requests"])
+            string_verdicts, string_judge_call_count = self._resolve_string_verdicts(
+                string_cases,
+                max_workers=max_workers,
             )
-        else:
-            rows = build_eval_rows(
-                universe=universe,
-                gt_index=gt_index,
-                predictions_by_eos=predictions_by_eos,
-                string_judge=string_judge,
-            )
+
+        rows = build_eval_rows(
+            universe=universe,
+            gt_index=gt_index,
+            predictions_by_eos=predictions_by_eos,
+            string_verdicts=string_verdicts or None,
+        )
 
         metrics = compute_metrics(rows)
         summary = EvalSummary(
             string_judge_enabled=self._use_default_string_judge or self._string_judge is not None,
-            string_judge_call_count=int(getattr(string_judge, "call_count", 0)),
+            string_judge_call_count=string_judge_call_count,
             source=str(source_dir),
         )
         artifacts = write_artifacts(rows=rows, summary=summary)

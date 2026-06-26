@@ -8,6 +8,7 @@ from research.steps.attribute_grouping.domain.models import AttrType
 
 BaseLabel = Literal["TP", "TN", "FP_1", "FP_2", "FN"]
 ConfidenceLabel = Literal["HC", "LC"]
+SlotKey = tuple[int, str]
 
 
 class EvalAttribute(BaseModel):
@@ -47,11 +48,22 @@ class PredictionSlot(BaseModel):
 class StringJudgeCase(BaseModel):
     model_config = {"extra": "forbid"}
 
+    eos_id: int
     attr_id: str
     attr_name: str
     gt_value: str
     pred_value: str
     raw_quote: str | None = None
+
+
+class UnitJudgeCase(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    eos_id: int
+    attr_id: str
+    attr_name: str
+    gt_unit: str
+    pred_unit: str
 
 
 class MatchResult(BaseModel):
