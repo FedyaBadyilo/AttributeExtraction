@@ -1,4 +1,4 @@
-"""Entrypoint: LLM rerank + semantic grouping per eos_id.
+"""Entrypoint: LLM rerank per eos_id.
 
 Usage:
     python -m research.steps.reranking.run
@@ -13,10 +13,8 @@ from pathlib import Path
 
 from infra.config import get_config_and_env
 from infra.config.loader import config_logger
-from infra.qdrant import get_qdrant_client
 from research.datasets.access import load_class_attribute_sets, load_examples_manifest
 from research.steps.attribute_grouping.domain.models import (
-    AttributeGroups,
     ClassAttribute,
     ClassAttributeSet,
 )
@@ -30,7 +28,6 @@ logger = logging.getLogger(__name__)
 
 RETRIEVAL_OUTPUT_DIR = Path(__file__).resolve().parents[2] / "retrieval" / "output"
 MERGE_OUTPUT_DIR = Path(__file__).resolve().parents[2] / "merge" / "output"
-ATTR_GROUPING_OUTPUT_DIR = Path(__file__).resolve().parents[2] / "attribute_grouping" / "output"
 OUTPUT_DIR = Path(__file__).resolve().parent.parent / "output"
 _CLASS_ATTR_FIELDS = frozenset(ClassAttribute.model_fields)
 
@@ -62,22 +59,8 @@ def _load_attr_set(class_code: str) -> ClassAttributeSet:
     return ClassAttributeSet(class_code=class_code, attributes=attrs)
 
 
-def _load_attribute_groups() -> tuple[AttributeGroups, str]:
-    group_files = sorted(ATTR_GROUPING_OUTPUT_DIR.glob("*.json"))
-    if len(group_files) != 1:
-        raise ValueError(
-            f"Expected exactly one attribute groups JSON in {ATTR_GROUPING_OUTPUT_DIR}, "
-            f"found {len(group_files)}"
-        )
-    path = group_files[0]
-    class_code = path.stem.removesuffix("_attribute_groups")
-    attr_groups = AttributeGroups.model_validate_json(path.read_text(encoding="utf-8"))
-    return attr_groups, class_code
-
-
 def main() -> None:
     config = get_config_and_env()
-    qdrant = get_qdrant_client(config)
     source_files = [SourceFile.model_validate(e) for e in load_examples_manifest()]
     priority_by_filename = {sf.pdf_filename: sf.file_priority for sf in source_files}
 
@@ -85,14 +68,15 @@ def main() -> None:
     for sf in source_files:
         by_eos_id[sf.eos_id].append(sf)
 
-    attr_groups, class_code = _load_attribute_groups()
-    attr_set = _load_attr_set(class_code)
-
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     eos_ids = sorted(by_eos_id)
     total_eos = len(eos_ids)
 
     for i, eos_id in enumerate(eos_ids, start=1):
+        entries = by_eos_id[eos_id]
+        class_code = entries[0].class_code
+        attr_set = _load_attr_set(class_code)
+
         search_path = RETRIEVAL_OUTPUT_DIR / f"{eos_id}_search.json"
         if not search_path.is_file():
             raise FileNotFoundError(f"Missing retrieval search output: {search_path}")
@@ -114,8 +98,7 @@ def main() -> None:
             for row in search_rows
             for hit in row.chunks
         }
-        execution_variant = _execution_variant_for_eos(by_eos_id[eos_id])
-        collection_name = config["QDRANT_COLLECTION_TEMPLATE"].format(eos_id=eos_id)
+        execution_variant = _execution_variant_for_eos(entries)
 
         logger.info(
             "[%d/%d] eos_id=%s  attrs=%d  execution_variant=%s",
@@ -129,21 +112,17 @@ def main() -> None:
             merge_results,
             attr_set,
             config,
-            attr_groups,
-            qdrant=qdrant,
-            collection_name=collection_name,
             priority_by_point_id=priority_by_point_id,
             execution_variant=execution_variant,
         )
-        out_path = OUTPUT_DIR / f"{eos_id}_reranking.json"
+        out_path = OUTPUT_DIR / f"{eos_id}_rerank.json"
         out_path.write_text(
-            result.model_dump_json(indent=2),
+            json.dumps([row.model_dump() for row in result], indent=2, ensure_ascii=False),
             encoding="utf-8",
         )
         logger.info(
-            "Saved reranking: %d groups, %d attrs -> %s",
-            len(result.groups),
-            len(result.rerank_result),
+            "Saved rerank: %d attrs -> %s",
+            len(result),
             out_path,
         )
 

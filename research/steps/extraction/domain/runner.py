@@ -11,6 +11,7 @@ from infra.llm.callbacks import CompletionProgressCallback
 from infra.llm.openai import get_openai_llm
 from infra.llm_observability.langfuse import get_langfuse_handler
 from research.steps.attribute_grouping.domain.models import AttrType, ClassAttributeSet
+from research.steps.context_rebuild.domain.models import GroupedChunks, GroupedContextResult
 from research.steps.extraction.domain.llm_schemas import (
     build_extraction_schema,
     build_group_extraction_response_model,
@@ -22,7 +23,7 @@ from research.steps.extraction.domain.prompts import (
     build_user_prompt,
 )
 from research.steps.merge.domain.models import MergedChunk
-from research.steps.reranking.domain.models import GroupedChunks, GroupedContextResult, RerankChunk
+from research.steps.reranking.domain.models import RerankChunk
 
 logger = logging.getLogger(__name__)
 _WS_RE = re.compile(r"\s+")

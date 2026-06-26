@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-from research.steps.attribute_grouping.domain.grouping import run_grouping
 from research.steps.attribute_grouping.domain.models import (
     AttrType,
     AttributeGroup,
     AttributeGroups,
     ClassAttribute,
+    ClassAttributeSet,
 )
 
 __all__ = [
@@ -13,5 +13,5 @@ __all__ = [
     "AttributeGroup",
     "AttributeGroups",
     "ClassAttribute",
-    "run_grouping",
+    "ClassAttributeSet",
 ]

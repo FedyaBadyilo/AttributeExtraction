@@ -40,22 +40,22 @@ def merge_groups_by_source_point_jaccard(
     if max_group_size <= 1:
         return [list(g) for g in plan_groups]
 
-    G = [sorted(g) for g in plan_groups]
+    groups = [sorted(g) for g in plan_groups]
 
-    def eligible_for_merge(g: list[str]) -> bool:
-        return 1 <= len(g) <= max_group_size - 1
+    def eligible_for_merge(group: list[str]) -> bool:
+        return 1 <= len(group) <= max_group_size - 1
 
     while True:
         best: tuple[float, int, int] | None = None
-        for i in range(len(G)):
-            for j in range(i + 1, len(G)):
-                if len(G[i]) + len(G[j]) > max_group_size:
+        for i in range(len(groups)):
+            for j in range(i + 1, len(groups)):
+                if len(groups[i]) + len(groups[j]) > max_group_size:
                     continue
-                if not eligible_for_merge(G[i]) or not eligible_for_merge(G[j]):
+                if not eligible_for_merge(groups[i]) or not eligible_for_merge(groups[j]):
                     continue
                 jac = _jaccard(
-                    _chunk_union(G[i], attr_to_source_point_ids),
-                    _chunk_union(G[j], attr_to_source_point_ids),
+                    _chunk_union(groups[i], attr_to_source_point_ids),
+                    _chunk_union(groups[j], attr_to_source_point_ids),
                 )
                 if jac <= merge_chunk_jaccard_min:
                     continue
@@ -66,15 +66,15 @@ def merge_groups_by_source_point_jaccard(
         if best is None:
             break
         _, i, j = best
-        merged = sorted(G[i] + G[j])
+        merged = sorted(groups[i] + groups[j])
         if j > i:
-            del G[j]
-            del G[i]
+            del groups[j]
+            del groups[i]
         else:
-            del G[i]
-            del G[j]
-        G.append(merged)
-    return G
+            del groups[i]
+            del groups[j]
+        groups.append(merged)
+    return groups
 
 
 def compute_attribute_groups(
@@ -104,7 +104,7 @@ def compute_attribute_groups(
     )
 
     logger.info(
-        "compute_attribute_groups: plan groups=%d → after merge=%d (merge_chunk_jaccard_min=%s)",
+        "compute_attribute_groups: plan groups=%d -> after merge=%d (merge_chunk_jaccard_min=%s)",
         len(raw_groups),
         len(merged),
         merge_chunk_jaccard_min,

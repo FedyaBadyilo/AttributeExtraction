@@ -12,13 +12,3 @@ class RerankChunk(MergedChunk):
 class RerankAttribute(BaseModel):
     attribute_id: str
     rerank_chunks: list[RerankChunk]
-
-
-class GroupedChunks(BaseModel):
-    attribute_ids: list[str]
-    grouped_chunks: list[MergedChunk]
-
-
-class GroupedContextResult(BaseModel):
-    groups: list[GroupedChunks]
-    rerank_result: list[RerankAttribute]

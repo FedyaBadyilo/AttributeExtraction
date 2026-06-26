@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from research.steps.reranking.domain.grouping.jaccard import merge_groups_by_source_point_jaccard
+from research.steps.context_grouping.domain.jaccard import merge_groups_by_source_point_jaccard
 
 
 def test_merge_groups_empty_plan() -> None:

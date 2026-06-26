@@ -15,16 +15,16 @@ from infra.config import get_config_and_env
 from infra.config.loader import config_logger
 from research.datasets.access import load_class_attribute_sets, load_examples_manifest
 from research.steps.attribute_grouping.domain.models import ClassAttribute, ClassAttributeSet
+from research.steps.context_rebuild.domain.models import GroupedContextResult
 from research.steps.extraction.domain import run_extraction
 from research.steps.ocr.domain.models import SourceFile
 from research.steps.retrieval.domain.models import AttributeSearchResult
 from research.steps.retrieval.domain.query import normalize_execution_variant
-from research.steps.reranking.domain.models import GroupedContextResult
 
 logger = logging.getLogger(__name__)
 
 RETRIEVAL_OUTPUT_DIR = Path(__file__).resolve().parents[2] / "retrieval" / "output"
-RERANKING_OUTPUT_DIR = Path(__file__).resolve().parents[2] / "reranking" / "output"
+CONTEXT_REBUILD_OUTPUT_DIR = Path(__file__).resolve().parents[2] / "context_rebuild" / "output"
 OUTPUT_DIR = Path(__file__).resolve().parent.parent / "output"
 _CLASS_ATTR_FIELDS = frozenset(ClassAttribute.model_fields)
 
@@ -88,11 +88,11 @@ def main() -> None:
             for hit in row.chunks
         }
 
-        reranking_path = RERANKING_OUTPUT_DIR / f"{eos_id}_reranking.json"
-        if not reranking_path.is_file():
-            raise FileNotFoundError(f"Missing reranking output: {reranking_path}")
+        context_path = CONTEXT_REBUILD_OUTPUT_DIR / f"{eos_id}_extraction_context.json"
+        if not context_path.is_file():
+            raise FileNotFoundError(f"Missing context rebuild output: {context_path}")
 
-        grouped = GroupedContextResult.model_validate_json(reranking_path.read_text(encoding="utf-8"))
+        grouped = GroupedContextResult.model_validate_json(context_path.read_text(encoding="utf-8"))
         execution_variant = _execution_variant_for_eos(entries)
 
         logger.info(
