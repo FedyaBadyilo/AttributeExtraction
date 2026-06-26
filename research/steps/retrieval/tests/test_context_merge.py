@@ -23,6 +23,7 @@ _PATCH_STRUCTURE = "research.steps.retrieval.domain.merge.context_merge._get_str
 _PATCH_SPLITS = "research.steps.retrieval.domain.merge.context_merge._get_table_splits_sorted"
 _PATCH_SELECTED = "research.steps.retrieval.domain.merge.context_merge._fetch_selected_table_chunks"
 _PATCH_BY_UID = "research.steps.retrieval.domain.merge.context_merge._get_structure_by_table_uid"
+_PATCH_BUILD = "research.steps.retrieval.domain.merge.context_merge.build_merged_section"
 
 
 def _stub_qdrant() -> MagicMock:
@@ -287,3 +288,30 @@ def test_get_merged_chunks_for_attribute_table_only_hit_merges_selected_table() 
     assert selected_point_id in row.source_point_ids
     assert TABLE_PLACEHOLDER_TEMPLATE.format(uid) not in row.merged_text
     assert "| 1 |" in row.merged_text
+
+
+def test_get_merged_chunks_for_attribute_table_only_hit_uses_table_budget() -> None:
+    uid = "owned-table"
+    section_id = 30
+    selected_point_id = 101
+
+    def _fake_build(sec_id, selected_table_ids, qdrant, collection_name, **kwargs):
+        assert sec_id == section_id
+        assert selected_table_ids == [selected_point_id]
+        assert kwargs == {"expansion_char_budget": 8000}
+        return MagicMock(section_id=section_id)
+
+    with (
+        patch(_PATCH_BY_UID, return_value=(section_id, "", [uid], ["Section"])),
+        patch(_PATCH_BUILD, side_effect=_fake_build),
+    ):
+        rows = get_merged_chunks_for_attribute(
+            [_table_hit(selected_point_id, uid)],
+            _stub_qdrant(),
+            "col",
+            expansion_char_budget_structure=3000,
+            expansion_char_budget_table=8000,
+        )
+
+    assert len(rows) == 1
+    assert rows[0].section_id == section_id

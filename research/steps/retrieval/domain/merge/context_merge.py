@@ -407,7 +407,7 @@ def get_merged_chunks_for_attribute(
         )
         expansion_char_budget = (
             expansion_char_budget_table
-            if has_structure and has_table
+            if has_table
             else expansion_char_budget_structure
         )
         selected_table_ids = [
