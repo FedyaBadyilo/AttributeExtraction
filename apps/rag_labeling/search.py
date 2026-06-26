@@ -8,9 +8,8 @@ from infra.qdrant import get_qdrant_client
 from research.steps.attribute_grouping.domain.models import ClassAttribute
 from research.steps.retrieval.domain.query import build_search_query
 from research.steps.retrieval.domain.search.runner import (
-    _embed_dense_query,
+    _embed_dense_queries,
     _hybrid_search,
-    _retrieval_cfg,
 )
 from research.steps.vectorizing.domain.sparse_embed import embed_sparse_queries
 
@@ -30,12 +29,12 @@ def search_candidates(
         return []
 
     query = f"{base} | эталон: {reference_value}"
-    step_cfg = _retrieval_cfg(config)
+    step_cfg = config["RETRIEVAL"]
     pf_dense = int(step_cfg["prefetch_limit_dense"])
     pf_bm25 = int(step_cfg["prefetch_limit_bm25"])
 
     qdrant = get_qdrant_client(config)
-    dense_vector = _embed_dense_query(query, config)
+    dense_vector = _embed_dense_queries([query], config)[0]
     sparse_vector = embed_sparse_queries([query])[0]
     hits = _hybrid_search(
         qdrant,

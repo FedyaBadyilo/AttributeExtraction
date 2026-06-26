@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from infra.llm.embeddings import get_openai_embeddings
@@ -22,15 +23,25 @@ from research.steps.vectorizing.domain.sparse_embed import embed_sparse_queries
 
 logger = logging.getLogger(__name__)
 
-
-def _retrieval_cfg(config: dict[str, Any]) -> dict[str, Any]:
-    return config["RETRIEVAL"]
+EMBED_PARALLEL_WORKERS = 4
 
 
-def _embed_dense_query(text: str, config: dict[str, Any]) -> list[float]:
-    embedder_key: str = _retrieval_cfg(config)["embedder_model_key"]
+def _embed_dense_queries(texts: list[str], config: dict[str, Any]) -> list[list[float]]:
+    if not texts:
+        return []
+    embedder_key: str = config["RETRIEVAL"]["embedder_model_key"]
     embedder = get_openai_embeddings(embedder_key, config)
-    return embedder.embed_query(text)
+    return embedder.embed_documents(texts)
+
+
+def _embed_hybrid_queries_parallel(
+    texts: list[str],
+    config: dict[str, Any],
+) -> tuple[list[list[float]], list[qdrant_models.SparseVector]]:
+    with ThreadPoolExecutor(max_workers=EMBED_PARALLEL_WORKERS) as pool:
+        dense_future = pool.submit(_embed_dense_queries, texts, config)
+        sparse_future = pool.submit(embed_sparse_queries, texts)
+        return dense_future.result(), sparse_future.result()
 
 
 def _make_hybrid_query_request(
@@ -111,7 +122,7 @@ def search_attributes(
     qdrant: QdrantClient | None = None,
 ) -> list[AttributeSearchResult]:
     """Hybrid vector search per attribute (dense + BM25 via Qdrant RRF)."""
-    step_cfg = _retrieval_cfg(config)
+    step_cfg = config["RETRIEVAL"]
     result_limit = limit if limit is not None else int(step_cfg["limit"])
     pf_dense = (
         prefetch_limit_dense
@@ -126,27 +137,36 @@ def search_attributes(
 
     qdrant = qdrant or get_qdrant_client(config)
     results_by_id: dict[str, AttributeSearchResult] = {}
-    batch_attribute_ids: list[str] = []
-    batch_requests: list[qdrant_models.QueryRequest] = []
+    searchable: list[tuple[str, str]] = []
 
     for attribute_id, attr in attrs_by_id.items():
         query_text = build_search_query(attr, execution_variant=execution_variant)
         if not query_text:
             results_by_id[attribute_id] = AttributeSearchResult(attribute_id=attribute_id, chunks=[])
             continue
+        searchable.append((attribute_id, query_text))
 
-        dense_vector = _embed_dense_query(query_text, config)
-        sparse_vector = embed_sparse_queries([query_text])[0]
-        batch_attribute_ids.append(attribute_id)
-        batch_requests.append(
-            _make_hybrid_query_request(
-                limit=result_limit,
-                prefetch_limit_dense=pf_dense,
-                prefetch_limit_bm25=pf_bm25,
-                dense_vector=dense_vector,
-                sparse_vector=sparse_vector,
+    batch_attribute_ids: list[str] = []
+    batch_requests: list[qdrant_models.QueryRequest] = []
+    if searchable:
+        query_texts = [query_text for _, query_text in searchable]
+        dense_vectors, sparse_vectors = _embed_hybrid_queries_parallel(query_texts, config)
+        for (attribute_id, _), dense_vector, sparse_vector in zip(
+            searchable,
+            dense_vectors,
+            sparse_vectors,
+            strict=True,
+        ):
+            batch_attribute_ids.append(attribute_id)
+            batch_requests.append(
+                _make_hybrid_query_request(
+                    limit=result_limit,
+                    prefetch_limit_dense=pf_dense,
+                    prefetch_limit_bm25=pf_bm25,
+                    dense_vector=dense_vector,
+                    sparse_vector=sparse_vector,
+                )
             )
-        )
 
     if batch_requests:
         responses = qdrant.query_batch_points(

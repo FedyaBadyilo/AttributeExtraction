@@ -35,11 +35,12 @@ def _point(point_id: int, score: float) -> MagicMock:
     return point
 
 
-@patch("research.steps.retrieval.domain.search.runner.embed_sparse_queries", return_value=[MagicMock()])
-@patch("research.steps.retrieval.domain.search.runner._embed_dense_query", return_value=[0.1, 0.2])
+@patch(
+    "research.steps.retrieval.domain.search.runner._embed_hybrid_queries_parallel",
+    return_value=([[0.1, 0.2], [0.1, 0.2]], [MagicMock(), MagicMock()]),
+)
 def test_search_attributes_batches_qdrant_requests(
-    _mock_embed_dense: MagicMock,
-    _mock_embed_sparse: MagicMock,
+    mock_embed_hybrid: MagicMock,
 ) -> None:
     qdrant = MagicMock()
     qdrant.query_batch_points.return_value = [
@@ -53,6 +54,10 @@ def test_search_attributes_batches_qdrant_requests(
     }
     results = search_attributes(attrs, "test-collection", _RETRIEVAL_CONFIG, qdrant=qdrant)
 
+    mock_embed_hybrid.assert_called_once()
+    embed_texts = mock_embed_hybrid.call_args.args[0]
+    assert embed_texts == ["Масса", "Маркировка"]
+
     qdrant.query_batch_points.assert_called_once()
     batch_kwargs = qdrant.query_batch_points.call_args.kwargs
     assert batch_kwargs["collection_name"] == "test-collection"
@@ -63,11 +68,12 @@ def test_search_attributes_batches_qdrant_requests(
     assert results[1].chunks[0].id == 2
 
 
-@patch("research.steps.retrieval.domain.search.runner.embed_sparse_queries", return_value=[MagicMock()])
-@patch("research.steps.retrieval.domain.search.runner._embed_dense_query", return_value=[0.1])
+@patch(
+    "research.steps.retrieval.domain.search.runner._embed_hybrid_queries_parallel",
+    return_value=([], []),
+)
 def test_search_attributes_skips_qdrant_when_no_searchable_attrs(
-    _mock_embed_dense: MagicMock,
-    _mock_embed_sparse: MagicMock,
+    mock_embed_hybrid: MagicMock,
 ) -> None:
     qdrant = MagicMock()
     attrs = {
@@ -81,6 +87,7 @@ def test_search_attributes_skips_qdrant_when_no_searchable_attrs(
 
     results = search_attributes(attrs, "test-collection", _RETRIEVAL_CONFIG, qdrant=qdrant)
 
+    mock_embed_hybrid.assert_not_called()
     qdrant.query_batch_points.assert_not_called()
     assert results == [results[0]]
     assert results[0].attribute_id == "empty"
