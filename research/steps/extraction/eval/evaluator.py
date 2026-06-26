@@ -279,10 +279,13 @@ def build_eval_rows(
     return rows
 
 
+_METRIC_RATE_DECIMALS = 4
+
+
 def _safe_rate(numerator: int, denominator: int) -> float:
     if denominator == 0:
         return 0.0
-    return numerator / denominator
+    return round(numerator / denominator, _METRIC_RATE_DECIMALS)
 
 
 def compute_metrics(rows: list[EvalRow]) -> dict[str, float]:
