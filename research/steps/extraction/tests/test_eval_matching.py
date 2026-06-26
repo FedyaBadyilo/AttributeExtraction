@@ -27,8 +27,8 @@ def test_number_match() -> None:
     assert result.match_method == "number_exact"
 
 
-def test_range_match_parses_gt_delimiter() -> None:
-    result = match_values(gt_value="00‡300", pred_value=[0, 300], attr_type=AttrType.RANGE)
+def test_range_match() -> None:
+    result = match_values(gt_value=[0, 300], pred_value=[0, 300], attr_type=AttrType.RANGE)
 
     assert result.is_match
     assert result.match_method == "range_exact"

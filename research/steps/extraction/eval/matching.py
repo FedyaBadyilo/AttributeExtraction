@@ -12,7 +12,6 @@ from research.steps.extraction.eval.models import (
 )
 
 _WS_RE = re.compile(r"\s+")
-_RANGE_SEPARATOR = "‡"
 
 
 def confidence_label(high_confidence: bool | None) -> ConfidenceLabel:
@@ -91,20 +90,12 @@ def _matches_number(gt_value: Any, pred_value: Any) -> bool:
 
 
 def _parse_range(value: Any) -> list[float] | None:
-    if isinstance(value, list) and len(value) == 2:
-        try:
-            return [float(value[0]), float(value[1])]
-        except (TypeError, ValueError):
-            return None
-    if isinstance(value, str) and _RANGE_SEPARATOR in value:
-        parts = value.split(_RANGE_SEPARATOR)
-        if len(parts) != 2:
-            return None
-        try:
-            return [float(parts[0]), float(parts[1])]
-        except ValueError:
-            return None
-    return None
+    if not isinstance(value, list) or len(value) != 2:
+        return None
+    try:
+        return [float(value[0]), float(value[1])]
+    except (TypeError, ValueError):
+        return None
 
 
 def _matches_range(gt_value: Any, pred_value: Any) -> bool:

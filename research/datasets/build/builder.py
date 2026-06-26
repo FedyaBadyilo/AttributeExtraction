@@ -32,10 +32,19 @@ def build_dataset(manifest_path: Path, output_dir: Path) -> None:
             for attr in attrs
         ]
 
-    ground_truth_rows = [
-        ground_truth.normalize_ground_truth_row(row)
-        for row in nci.fetch_ground_truth(gids)
-    ]
+    attr_type_by_class = {
+        class_code: {attr["attr_id"]: attr["attr_type"] for attr in attrs}
+        for class_code, attrs in class_attribute_sets.items()
+    }
+    gid_to_class = {gid: mtr_by_gid[gid]["class_code"] for gid in gids}
+
+    ground_truth_rows = []
+    for row in nci.fetch_ground_truth(gids):
+        class_code = gid_to_class[row["gid"]]
+        attr_type = attr_type_by_class[class_code].get(row["attr_id"])
+        ground_truth_rows.append(
+            ground_truth.normalize_ground_truth_row(row, attr_type=attr_type)
+        )
 
     examples_enriched = [
         {**ex, "class_code": mtr_by_gid[ex["gid"]]["class_code"]}

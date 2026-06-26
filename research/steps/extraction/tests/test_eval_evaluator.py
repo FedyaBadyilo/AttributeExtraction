@@ -6,13 +6,13 @@ from pathlib import Path
 import pytest
 
 from research.steps.extraction.eval.adapter import ExtractionEvalAdapter
-from research.steps.extraction.eval.evaluator import (
-    build_eval_rows,
+from research.steps.extraction.eval.data import (
     build_eval_universe,
     build_ground_truth_index,
-    compute_metrics,
     load_predictions_for_universe,
 )
+from research.steps.extraction.eval.metrics import compute_metrics
+from research.steps.extraction.eval.rows import build_eval_rows
 
 
 def _raw_attr(attr_id: str, attr_name: str, attr_type: str = "Строка") -> dict:
@@ -148,7 +148,7 @@ def test_adapter_smoke_without_default_llm(monkeypatch: pytest.MonkeyPatch, tmp_
         lambda: [{"gid": 1, "attr_id": "a1", "attr_name": "A1", "value": "x"}],
     )
     monkeypatch.setattr(
-        "research.steps.extraction.eval.adapter._pipeline_params_from_config",
+        "research.steps.extraction.eval.adapter.pipeline_params_from_config",
         lambda: {"EXTRACTION.llm_model_key": "base_llm"},
     )
 

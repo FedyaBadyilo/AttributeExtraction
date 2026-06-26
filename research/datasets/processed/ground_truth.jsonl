@@ -38,7 +38,7 @@
 {"gid": 2202460, "attr_id": "attr4116", "attr_name": "Тип промежуточного редуктора", "value": null}
 {"gid": 2202460, "attr_id": "attr4210", "attr_name": "Тип датчика положения", "value": null}
 {"gid": 2202460, "attr_id": "attr652", "attr_name": "Количество оборотов вала до полного закрытия", "value": null}
-{"gid": 2202460, "attr_id": "attr6526", "attr_name": "Мощность привода", "value": "0,12‡0,12"}
+{"gid": 2202460, "attr_id": "attr6526", "attr_name": "Мощность привода", "value": [0.12, 0.12]}
 {"gid": 2202460, "attr_id": "attr6660", "attr_name": "Давление гидроиспытаний", "value": null}
 {"gid": 2202460, "attr_id": "attr6695", "attr_name": "Допустимый перепад давления при перемещении запорного или регулирующего органа", "value": null}
 {"gid": 2202460, "attr_id": "attr6747", "attr_name": "Перепад давления расчетный", "value": null}
@@ -65,7 +65,7 @@
 {"gid": 2202460, "attr_id": "attr8087", "attr_name": "Тип запорного или регулирующего органа", "value": null}
 {"gid": 2202460, "attr_id": "attr8101", "attr_name": "Установочное положение на трубопроводе", "value": null}
 {"gid": 2202460, "attr_id": "attr8929", "attr_name": "Температура расчетная", "value": null}
-{"gid": 2202460, "attr_id": "attr8999", "attr_name": "Диапазон температур рабочей среды", "value": "00‡300"}
+{"gid": 2202460, "attr_id": "attr8999", "attr_name": "Диапазон температур рабочей среды", "value": [0.0, 300.0]}
 {"gid": 2202460, "attr_id": "attr9198", "attr_name": "Время закрытия", "value": null}
 {"gid": 2202460, "attr_id": "attr9203", "attr_name": "Время открытия", "value": null}
 {"gid": 2202460, "attr_id": "attr9428", "attr_name": "Максимальный крутящий момент на выходном валу арматуры", "value": null}
@@ -138,7 +138,7 @@
 {"gid": 2203009, "attr_id": "attr8087", "attr_name": "Тип запорного или регулирующего органа", "value": null}
 {"gid": 2203009, "attr_id": "attr8101", "attr_name": "Установочное положение на трубопроводе", "value": null}
 {"gid": 2203009, "attr_id": "attr8929", "attr_name": "Температура расчетная", "value": null}
-{"gid": 2203009, "attr_id": "attr8999", "attr_name": "Диапазон температур рабочей среды", "value": "0‡70"}
+{"gid": 2203009, "attr_id": "attr8999", "attr_name": "Диапазон температур рабочей среды", "value": [0.0, 70.0]}
 {"gid": 2203009, "attr_id": "attr9198", "attr_name": "Время закрытия", "value": null}
 {"gid": 2203009, "attr_id": "attr9203", "attr_name": "Время открытия", "value": null}
 {"gid": 2203009, "attr_id": "attr9428", "attr_name": "Максимальный крутящий момент на выходном валу арматуры", "value": null}
@@ -211,7 +211,7 @@
 {"gid": 2203020, "attr_id": "attr8087", "attr_name": "Тип запорного или регулирующего органа", "value": null}
 {"gid": 2203020, "attr_id": "attr8101", "attr_name": "Установочное положение на трубопроводе", "value": null}
 {"gid": 2203020, "attr_id": "attr8929", "attr_name": "Температура расчетная", "value": null}
-{"gid": 2203020, "attr_id": "attr8999", "attr_name": "Диапазон температур рабочей среды", "value": "0‡200"}
+{"gid": 2203020, "attr_id": "attr8999", "attr_name": "Диапазон температур рабочей среды", "value": [0.0, 200.0]}
 {"gid": 2203020, "attr_id": "attr9198", "attr_name": "Время закрытия", "value": null}
 {"gid": 2203020, "attr_id": "attr9203", "attr_name": "Время открытия", "value": null}
 {"gid": 2203020, "attr_id": "attr9428", "attr_name": "Максимальный крутящий момент на выходном валу арматуры", "value": null}
@@ -284,7 +284,7 @@
 {"gid": 2205971, "attr_id": "attr8087", "attr_name": "Тип запорного или регулирующего органа", "value": null}
 {"gid": 2205971, "attr_id": "attr8101", "attr_name": "Установочное положение на трубопроводе", "value": null}
 {"gid": 2205971, "attr_id": "attr8929", "attr_name": "Температура расчетная", "value": null}
-{"gid": 2205971, "attr_id": "attr8999", "attr_name": "Диапазон температур рабочей среды", "value": "00‡250"}
+{"gid": 2205971, "attr_id": "attr8999", "attr_name": "Диапазон температур рабочей среды", "value": [0.0, 250.0]}
 {"gid": 2205971, "attr_id": "attr9198", "attr_name": "Время закрытия", "value": null}
 {"gid": 2205971, "attr_id": "attr9203", "attr_name": "Время открытия", "value": null}
 {"gid": 2205971, "attr_id": "attr9428", "attr_name": "Максимальный крутящий момент на выходном валу арматуры", "value": null}
@@ -330,7 +330,7 @@
 {"gid": 2205987, "attr_id": "attr4116", "attr_name": "Тип промежуточного редуктора", "value": null}
 {"gid": 2205987, "attr_id": "attr4210", "attr_name": "Тип датчика положения", "value": null}
 {"gid": 2205987, "attr_id": "attr652", "attr_name": "Количество оборотов вала до полного закрытия", "value": null}
-{"gid": 2205987, "attr_id": "attr6526", "attr_name": "Мощность привода", "value": "0,025‡0,025"}
+{"gid": 2205987, "attr_id": "attr6526", "attr_name": "Мощность привода", "value": [0.025, 0.025]}
 {"gid": 2205987, "attr_id": "attr6660", "attr_name": "Давление гидроиспытаний", "value": null}
 {"gid": 2205987, "attr_id": "attr6695", "attr_name": "Допустимый перепад давления при перемещении запорного или регулирующего органа", "value": null}
 {"gid": 2205987, "attr_id": "attr6747", "attr_name": "Перепад давления расчетный", "value": null}
@@ -357,7 +357,7 @@
 {"gid": 2205987, "attr_id": "attr8087", "attr_name": "Тип запорного или регулирующего органа", "value": null}
 {"gid": 2205987, "attr_id": "attr8101", "attr_name": "Установочное положение на трубопроводе", "value": null}
 {"gid": 2205987, "attr_id": "attr8929", "attr_name": "Температура расчетная", "value": null}
-{"gid": 2205987, "attr_id": "attr8999", "attr_name": "Диапазон температур рабочей среды", "value": "0‡350"}
+{"gid": 2205987, "attr_id": "attr8999", "attr_name": "Диапазон температур рабочей среды", "value": [0.0, 350.0]}
 {"gid": 2205987, "attr_id": "attr9198", "attr_name": "Время закрытия", "value": null}
 {"gid": 2205987, "attr_id": "attr9203", "attr_name": "Время открытия", "value": null}
 {"gid": 2205987, "attr_id": "attr9428", "attr_name": "Максимальный крутящий момент на выходном валу арматуры", "value": null}
@@ -430,7 +430,7 @@
 {"gid": 2208215, "attr_id": "attr8087", "attr_name": "Тип запорного или регулирующего органа", "value": null}
 {"gid": 2208215, "attr_id": "attr8101", "attr_name": "Установочное положение на трубопроводе", "value": null}
 {"gid": 2208215, "attr_id": "attr8929", "attr_name": "Температура расчетная", "value": null}
-{"gid": 2208215, "attr_id": "attr8999", "attr_name": "Диапазон температур рабочей среды", "value": "0‡250"}
+{"gid": 2208215, "attr_id": "attr8999", "attr_name": "Диапазон температур рабочей среды", "value": [0.0, 250.0]}
 {"gid": 2208215, "attr_id": "attr9198", "attr_name": "Время закрытия", "value": null}
 {"gid": 2208215, "attr_id": "attr9203", "attr_name": "Время открытия", "value": null}
 {"gid": 2208215, "attr_id": "attr9428", "attr_name": "Максимальный крутящий момент на выходном валу арматуры", "value": null}
@@ -503,7 +503,7 @@
 {"gid": 2209946, "attr_id": "attr8087", "attr_name": "Тип запорного или регулирующего органа", "value": null}
 {"gid": 2209946, "attr_id": "attr8101", "attr_name": "Установочное положение на трубопроводе", "value": null}
 {"gid": 2209946, "attr_id": "attr8929", "attr_name": "Температура расчетная", "value": null}
-{"gid": 2209946, "attr_id": "attr8999", "attr_name": "Диапазон температур рабочей среды", "value": "0‡250"}
+{"gid": 2209946, "attr_id": "attr8999", "attr_name": "Диапазон температур рабочей среды", "value": [0.0, 250.0]}
 {"gid": 2209946, "attr_id": "attr9198", "attr_name": "Время закрытия", "value": null}
 {"gid": 2209946, "attr_id": "attr9203", "attr_name": "Время открытия", "value": null}
 {"gid": 2209946, "attr_id": "attr9428", "attr_name": "Максимальный крутящий момент на выходном валу арматуры", "value": null}
@@ -576,7 +576,7 @@
 {"gid": 2211836, "attr_id": "attr8087", "attr_name": "Тип запорного или регулирующего органа", "value": null}
 {"gid": 2211836, "attr_id": "attr8101", "attr_name": "Установочное положение на трубопроводе", "value": null}
 {"gid": 2211836, "attr_id": "attr8929", "attr_name": "Температура расчетная", "value": null}
-{"gid": 2211836, "attr_id": "attr8999", "attr_name": "Диапазон температур рабочей среды", "value": "0‡350"}
+{"gid": 2211836, "attr_id": "attr8999", "attr_name": "Диапазон температур рабочей среды", "value": [0.0, 350.0]}
 {"gid": 2211836, "attr_id": "attr9198", "attr_name": "Время закрытия", "value": null}
 {"gid": 2211836, "attr_id": "attr9203", "attr_name": "Время открытия", "value": null}
 {"gid": 2211836, "attr_id": "attr9428", "attr_name": "Максимальный крутящий момент на выходном валу арматуры", "value": null}
@@ -649,7 +649,7 @@
 {"gid": 2215558, "attr_id": "attr8087", "attr_name": "Тип запорного или регулирующего органа", "value": null}
 {"gid": 2215558, "attr_id": "attr8101", "attr_name": "Установочное положение на трубопроводе", "value": null}
 {"gid": 2215558, "attr_id": "attr8929", "attr_name": "Температура расчетная", "value": null}
-{"gid": 2215558, "attr_id": "attr8999", "attr_name": "Диапазон температур рабочей среды", "value": "0‡250"}
+{"gid": 2215558, "attr_id": "attr8999", "attr_name": "Диапазон температур рабочей среды", "value": [0.0, 250.0]}
 {"gid": 2215558, "attr_id": "attr9198", "attr_name": "Время закрытия", "value": null}
 {"gid": 2215558, "attr_id": "attr9203", "attr_name": "Время открытия", "value": null}
 {"gid": 2215558, "attr_id": "attr9428", "attr_name": "Максимальный крутящий момент на выходном валу арматуры", "value": null}
@@ -722,7 +722,7 @@
 {"gid": 2216393, "attr_id": "attr8087", "attr_name": "Тип запорного или регулирующего органа", "value": null}
 {"gid": 2216393, "attr_id": "attr8101", "attr_name": "Установочное положение на трубопроводе", "value": null}
 {"gid": 2216393, "attr_id": "attr8929", "attr_name": "Температура расчетная", "value": null}
-{"gid": 2216393, "attr_id": "attr8999", "attr_name": "Диапазон температур рабочей среды", "value": "0‡335"}
+{"gid": 2216393, "attr_id": "attr8999", "attr_name": "Диапазон температур рабочей среды", "value": [0.0, 335.0]}
 {"gid": 2216393, "attr_id": "attr9198", "attr_name": "Время закрытия", "value": null}
 {"gid": 2216393, "attr_id": "attr9203", "attr_name": "Время открытия", "value": null}
 {"gid": 2216393, "attr_id": "attr9428", "attr_name": "Максимальный крутящий момент на выходном валу арматуры", "value": null}
@@ -795,7 +795,7 @@
 {"gid": 2217888, "attr_id": "attr8087", "attr_name": "Тип запорного или регулирующего органа", "value": null}
 {"gid": 2217888, "attr_id": "attr8101", "attr_name": "Установочное положение на трубопроводе", "value": null}
 {"gid": 2217888, "attr_id": "attr8929", "attr_name": "Температура расчетная", "value": null}
-{"gid": 2217888, "attr_id": "attr8999", "attr_name": "Диапазон температур рабочей среды", "value": "0‡350"}
+{"gid": 2217888, "attr_id": "attr8999", "attr_name": "Диапазон температур рабочей среды", "value": [0.0, 350.0]}
 {"gid": 2217888, "attr_id": "attr9198", "attr_name": "Время закрытия", "value": null}
 {"gid": 2217888, "attr_id": "attr9203", "attr_name": "Время открытия", "value": null}
 {"gid": 2217888, "attr_id": "attr9428", "attr_name": "Максимальный крутящий момент на выходном валу арматуры", "value": null}
@@ -841,7 +841,7 @@
 {"gid": 2220650, "attr_id": "attr4116", "attr_name": "Тип промежуточного редуктора", "value": null}
 {"gid": 2220650, "attr_id": "attr4210", "attr_name": "Тип датчика положения", "value": null}
 {"gid": 2220650, "attr_id": "attr652", "attr_name": "Количество оборотов вала до полного закрытия", "value": null}
-{"gid": 2220650, "attr_id": "attr6526", "attr_name": "Мощность привода", "value": "0,25‡0,25"}
+{"gid": 2220650, "attr_id": "attr6526", "attr_name": "Мощность привода", "value": [0.25, 0.25]}
 {"gid": 2220650, "attr_id": "attr6660", "attr_name": "Давление гидроиспытаний", "value": null}
 {"gid": 2220650, "attr_id": "attr6695", "attr_name": "Допустимый перепад давления при перемещении запорного или регулирующего органа", "value": null}
 {"gid": 2220650, "attr_id": "attr6747", "attr_name": "Перепад давления расчетный", "value": null}
@@ -868,7 +868,7 @@
 {"gid": 2220650, "attr_id": "attr8087", "attr_name": "Тип запорного или регулирующего органа", "value": null}
 {"gid": 2220650, "attr_id": "attr8101", "attr_name": "Установочное положение на трубопроводе", "value": null}
 {"gid": 2220650, "attr_id": "attr8929", "attr_name": "Температура расчетная", "value": null}
-{"gid": 2220650, "attr_id": "attr8999", "attr_name": "Диапазон температур рабочей среды", "value": "00‡450"}
+{"gid": 2220650, "attr_id": "attr8999", "attr_name": "Диапазон температур рабочей среды", "value": [0.0, 450.0]}
 {"gid": 2220650, "attr_id": "attr9198", "attr_name": "Время закрытия", "value": null}
 {"gid": 2220650, "attr_id": "attr9203", "attr_name": "Время открытия", "value": null}
 {"gid": 2220650, "attr_id": "attr9428", "attr_name": "Максимальный крутящий момент на выходном валу арматуры", "value": null}
@@ -941,7 +941,7 @@
 {"gid": 2220938, "attr_id": "attr8087", "attr_name": "Тип запорного или регулирующего органа", "value": null}
 {"gid": 2220938, "attr_id": "attr8101", "attr_name": "Установочное положение на трубопроводе", "value": null}
 {"gid": 2220938, "attr_id": "attr8929", "attr_name": "Температура расчетная", "value": null}
-{"gid": 2220938, "attr_id": "attr8999", "attr_name": "Диапазон температур рабочей среды", "value": "0‡250"}
+{"gid": 2220938, "attr_id": "attr8999", "attr_name": "Диапазон температур рабочей среды", "value": [0.0, 250.0]}
 {"gid": 2220938, "attr_id": "attr9198", "attr_name": "Время закрытия", "value": null}
 {"gid": 2220938, "attr_id": "attr9203", "attr_name": "Время открытия", "value": null}
 {"gid": 2220938, "attr_id": "attr9428", "attr_name": "Максимальный крутящий момент на выходном валу арматуры", "value": null}
@@ -988,7 +988,7 @@
 {"gid": 2236444, "attr_id": "attr4116", "attr_name": "Тип промежуточного редуктора", "value": null}
 {"gid": 2236444, "attr_id": "attr4210", "attr_name": "Тип датчика положения", "value": null}
 {"gid": 2236444, "attr_id": "attr652", "attr_name": "Количество оборотов вала до полного закрытия", "value": null}
-{"gid": 2236444, "attr_id": "attr6526", "attr_name": "Мощность привода", "value": "0,015‡0,015"}
+{"gid": 2236444, "attr_id": "attr6526", "attr_name": "Мощность привода", "value": [0.015, 0.015]}
 {"gid": 2236444, "attr_id": "attr6660", "attr_name": "Давление гидроиспытаний", "value": null}
 {"gid": 2236444, "attr_id": "attr6695", "attr_name": "Допустимый перепад давления при перемещении запорного или регулирующего органа", "value": null}
 {"gid": 2236444, "attr_id": "attr6747", "attr_name": "Перепад давления расчетный", "value": null}
@@ -1015,7 +1015,7 @@
 {"gid": 2236444, "attr_id": "attr8087", "attr_name": "Тип запорного или регулирующего органа", "value": null}
 {"gid": 2236444, "attr_id": "attr8101", "attr_name": "Установочное положение на трубопроводе", "value": null}
 {"gid": 2236444, "attr_id": "attr8929", "attr_name": "Температура расчетная", "value": null}
-{"gid": 2236444, "attr_id": "attr8999", "attr_name": "Диапазон температур рабочей среды", "value": "0‡200"}
+{"gid": 2236444, "attr_id": "attr8999", "attr_name": "Диапазон температур рабочей среды", "value": [0.0, 200.0]}
 {"gid": 2236444, "attr_id": "attr9198", "attr_name": "Время закрытия", "value": null}
 {"gid": 2236444, "attr_id": "attr9203", "attr_name": "Время открытия", "value": null}
 {"gid": 2236444, "attr_id": "attr9428", "attr_name": "Максимальный крутящий момент на выходном валу арматуры", "value": null}
@@ -1088,7 +1088,7 @@
 {"gid": 2236616, "attr_id": "attr8087", "attr_name": "Тип запорного или регулирующего органа", "value": null}
 {"gid": 2236616, "attr_id": "attr8101", "attr_name": "Установочное положение на трубопроводе", "value": null}
 {"gid": 2236616, "attr_id": "attr8929", "attr_name": "Температура расчетная", "value": null}
-{"gid": 2236616, "attr_id": "attr8999", "attr_name": "Диапазон температур рабочей среды", "value": "0‡425"}
+{"gid": 2236616, "attr_id": "attr8999", "attr_name": "Диапазон температур рабочей среды", "value": [0.0, 425.0]}
 {"gid": 2236616, "attr_id": "attr9198", "attr_name": "Время закрытия", "value": null}
 {"gid": 2236616, "attr_id": "attr9203", "attr_name": "Время открытия", "value": null}
 {"gid": 2236616, "attr_id": "attr9428", "attr_name": "Максимальный крутящий момент на выходном валу арматуры", "value": null}
@@ -1161,7 +1161,7 @@
 {"gid": 2237049, "attr_id": "attr8087", "attr_name": "Тип запорного или регулирующего органа", "value": null}
 {"gid": 2237049, "attr_id": "attr8101", "attr_name": "Установочное положение на трубопроводе", "value": null}
 {"gid": 2237049, "attr_id": "attr8929", "attr_name": "Температура расчетная", "value": null}
-{"gid": 2237049, "attr_id": "attr8999", "attr_name": "Диапазон температур рабочей среды", "value": "0‡250"}
+{"gid": 2237049, "attr_id": "attr8999", "attr_name": "Диапазон температур рабочей среды", "value": [0.0, 250.0]}
 {"gid": 2237049, "attr_id": "attr9198", "attr_name": "Время закрытия", "value": null}
 {"gid": 2237049, "attr_id": "attr9203", "attr_name": "Время открытия", "value": null}
 {"gid": 2237049, "attr_id": "attr9428", "attr_name": "Максимальный крутящий момент на выходном валу арматуры", "value": null}
@@ -1207,7 +1207,7 @@
 {"gid": 2238515, "attr_id": "attr4116", "attr_name": "Тип промежуточного редуктора", "value": null}
 {"gid": 2238515, "attr_id": "attr4210", "attr_name": "Тип датчика положения", "value": null}
 {"gid": 2238515, "attr_id": "attr652", "attr_name": "Количество оборотов вала до полного закрытия", "value": null}
-{"gid": 2238515, "attr_id": "attr6526", "attr_name": "Мощность привода", "value": "0,025‡0,025"}
+{"gid": 2238515, "attr_id": "attr6526", "attr_name": "Мощность привода", "value": [0.025, 0.025]}
 {"gid": 2238515, "attr_id": "attr6660", "attr_name": "Давление гидроиспытаний", "value": null}
 {"gid": 2238515, "attr_id": "attr6695", "attr_name": "Допустимый перепад давления при перемещении запорного или регулирующего органа", "value": null}
 {"gid": 2238515, "attr_id": "attr6747", "attr_name": "Перепад давления расчетный", "value": null}
@@ -1234,7 +1234,7 @@
 {"gid": 2238515, "attr_id": "attr8087", "attr_name": "Тип запорного или регулирующего органа", "value": null}
 {"gid": 2238515, "attr_id": "attr8101", "attr_name": "Установочное положение на трубопроводе", "value": null}
 {"gid": 2238515, "attr_id": "attr8929", "attr_name": "Температура расчетная", "value": null}
-{"gid": 2238515, "attr_id": "attr8999", "attr_name": "Диапазон температур рабочей среды", "value": "0‡300"}
+{"gid": 2238515, "attr_id": "attr8999", "attr_name": "Диапазон температур рабочей среды", "value": [0.0, 300.0]}
 {"gid": 2238515, "attr_id": "attr9198", "attr_name": "Время закрытия", "value": null}
 {"gid": 2238515, "attr_id": "attr9203", "attr_name": "Время открытия", "value": null}
 {"gid": 2238515, "attr_id": "attr9428", "attr_name": "Максимальный крутящий момент на выходном валу арматуры", "value": null}

@@ -1,14 +1,16 @@
 from __future__ import annotations
 
 from research.steps.attribute_grouping.domain.models import AttrType
-from research.steps.extraction.eval.evaluator import (
-    build_eval_rows,
+from research.steps.extraction.eval.data import (
     build_eval_universe,
     build_ground_truth_index,
+)
+from research.steps.extraction.eval.judge_cases import (
     collect_string_judge_cases,
     resolve_string_judges,
 )
 from research.steps.extraction.eval.models import PredictionSlot, StringJudgeCase
+from research.steps.extraction.eval.rows import build_eval_rows
 
 
 def _raw_attr(attr_id: str, attr_name: str) -> dict:
