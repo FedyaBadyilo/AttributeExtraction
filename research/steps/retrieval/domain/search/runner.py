@@ -31,7 +31,7 @@ def _embed_dense_queries(texts: list[str], config: dict[str, Any]) -> list[list[
         return []
     embedder_key: str = config["RETRIEVAL"]["embedder_model_key"]
     embedder = get_openai_embeddings(embedder_key, config)
-    return embedder.embed_documents(texts)
+    return embedder.embed_documents(texts, chunk_size=int(config["RETRIEVAL"]["embed_batch_size"]))
 
 
 def _embed_hybrid_queries_parallel(
@@ -137,8 +137,8 @@ def search_attributes(
 
     qdrant = qdrant or get_qdrant_client(config)
     results_by_id: dict[str, AttributeSearchResult] = {}
-    searchable: list[tuple[str, str]] = []
 
+    searchable: list[tuple[str, str]] = []
     for attribute_id, attr in attrs_by_id.items():
         query_text = build_search_query(attr, execution_variant=execution_variant)
         if not query_text:

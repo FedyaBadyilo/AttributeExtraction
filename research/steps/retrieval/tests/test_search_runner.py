@@ -7,6 +7,7 @@ from research.steps.retrieval.domain.search.runner import search_attributes
 _RETRIEVAL_CONFIG = {
     "RETRIEVAL": {
         "embedder_model_key": "base_embedder",
+        "embed_batch_size": 64,
         "prefetch_limit_dense": 20,
         "prefetch_limit_bm25": 20,
         "limit": 10,

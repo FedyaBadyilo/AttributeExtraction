@@ -34,6 +34,7 @@ Top-level: `QDRANT_URL`, `QDRANT_TIMEOUT`, `QDRANT_COLLECTION_TEMPLATE`.
 Секция `RETRIEVAL`:
 
 - `embedder_model_key` — ключ в `EMBEDDINGS`
+- `embed_batch_size` — размер батча для dense/sparse embedding на документ
 - `prefetch_limit_dense`, `prefetch_limit_bm25` — prefetch для RRF
 - `limit` — top-K чанков на атрибут
 
