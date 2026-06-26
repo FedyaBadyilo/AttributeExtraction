@@ -5,10 +5,10 @@ from __future__ import annotations
 from unittest.mock import MagicMock, patch
 
 from research.steps.extraction.domain.prompts import _format_context
-from research.steps.retrieval.domain.models import MergedChunk
+from research.steps.merge.domain.models import MergedChunk
 from research.steps.reranking.domain.models import GroupedChunks, GroupedContextResult, RerankAttribute
 from research.steps.reranking.domain.post_merge.runner import rebuild_grouped_chunks
-from research.steps.retrieval.domain.merge.context_merge import MergedChunkRow
+from research.steps.merge.domain.context_merge import MergedChunkRow
 
 _PATCH_BUILD = "research.steps.reranking.domain.post_merge.runner.build_merged_section"
 

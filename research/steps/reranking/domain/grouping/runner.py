@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from research.steps.attribute_grouping.domain.models import AttributeGroups, ClassAttributeSet
-from research.steps.retrieval.domain.models import MergedChunk
+from research.steps.merge.domain.models import MergedChunk
 from research.steps.reranking.domain.grouping.jaccard import compute_attribute_groups
 from research.steps.reranking.domain.models import (
     GroupedChunks,

@@ -75,13 +75,13 @@ def main() -> None:
             execution_variant,
             collection_name,
         )
-        _, results = run_retrieval(
+        results = run_retrieval(
             attrs_by_id,
             collection_name,
             config,
             execution_variant=execution_variant,
         )
-        out_path = OUTPUT_DIR / f"{eos_id}_retrieval.json"
+        out_path = OUTPUT_DIR / f"{eos_id}_search.json"
         payload = [result.model_dump(mode="json") for result in results]
         out_path.write_text(
             json.dumps(payload, ensure_ascii=False, indent=2),

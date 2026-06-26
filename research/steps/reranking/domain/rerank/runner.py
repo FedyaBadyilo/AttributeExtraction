@@ -14,7 +14,7 @@ from infra.llm.callbacks import CompletionProgressCallback
 from infra.llm.openai import get_openai_llm
 from infra.llm_observability.langfuse import get_langfuse_handler
 from research.steps.attribute_grouping.domain.models import ClassAttributeSet
-from research.steps.retrieval.domain.models import MergedChunk, RetrievalResult
+from research.steps.merge.domain.models import MergedChunk, MergeResult
 from research.steps.reranking.domain.models import RerankAttribute, RerankChunk
 from research.steps.reranking.domain.rerank.prompts import build_system_prompt, build_user_prompt
 from research.steps.reranking.domain.rerank.schemas import (
@@ -38,17 +38,17 @@ def _merged_chunks_in_prompt_order(
     ]
 
 
-def _index_merged_chunks_by_source_ids(retrieval_results: list[RetrievalResult]) -> dict[ChunkKey, MergedChunk]:
+def _index_merged_chunks_by_source_ids(merge_results: list[MergeResult]) -> dict[ChunkKey, MergedChunk]:
     """Словарь source_point_ids → MergedChunk по всем атрибутам."""
     merged_chunks_by_key: dict[ChunkKey, MergedChunk] = {}
-    for r in retrieval_results:
+    for r in merge_results:
         for m in r.merged_chunks:
             merged_chunks_by_key[m.source_point_ids] = m
     return merged_chunks_by_key
 
 
 def rerank_merged_contexts(
-    retrieval_results: list[RetrievalResult],
+    merge_results: list[MergeResult],
     attr_set: ClassAttributeSet,
     config: dict[str, Any],
     *,
@@ -57,7 +57,7 @@ def rerank_merged_contexts(
 ) -> list[RerankAttribute]:
     """
     LLM rerank per attribute, truncate to top_k; on failure — pre-rerank order truncated to fallback_top_k.
-    Использует из входа retrieval только `attribute_id` и `merged_chunks`.
+    Использует из входа merge только `attribute_id` и `merged_chunks`.
     Возвращает по одному `RerankAttribute` на атрибут с `RerankChunk` и скорами.
     """
     rerank_cfg = config["RERANKING"]["rerank"]
@@ -74,13 +74,13 @@ def rerank_merged_contexts(
 
     langfuse_handler = get_langfuse_handler()
 
-    merged_chunks_by_key = _index_merged_chunks_by_source_ids(retrieval_results)
+    merged_chunks_by_key = _index_merged_chunks_by_source_ids(merge_results)
     active = attr_set.attributes
 
     new_order: dict[str, list[ChunkKey]] = {}
     rerank_scores: dict[str, dict[ChunkKey, float]] = {}
 
-    attr_items = [(r.attribute_id, [m.source_point_ids for m in r.merged_chunks]) for r in retrieval_results]
+    attr_items = [(r.attribute_id, [m.source_point_ids for m in r.merged_chunks]) for r in merge_results]
     pending_items: list[tuple[str, list[ChunkKey]]] = []
     for aid, chunk_keys in attr_items:
         if not chunk_keys:
@@ -216,7 +216,7 @@ def rerank_merged_contexts(
             _apply_rerank_fallback(aid, chunk_keys)
 
     out: list[RerankAttribute] = []
-    for r in retrieval_results:
+    for r in merge_results:
         aid = r.attribute_id
         ordered_keys = new_order.get(aid, [m.source_point_ids for m in r.merged_chunks])
         scores_for_aid = rerank_scores.get(aid, {})

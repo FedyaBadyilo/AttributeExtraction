@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel
 
-from research.steps.retrieval.domain.models import MergedChunk
+from research.steps.merge.domain.models import MergedChunk
 
 
 class RerankChunk(MergedChunk):

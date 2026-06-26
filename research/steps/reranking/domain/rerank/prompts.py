@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from research.steps.retrieval.domain.models import MergedChunk
+from research.steps.merge.domain.models import MergedChunk
 
 SYSTEM_PROMPT = """# Role
 You are an LLM reranker for technical specification extraction.

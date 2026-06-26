@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from research.steps.chunking.domain.models import TableChunkMetadata
-from research.steps.retrieval.domain.merge.context_merge import (
+from research.steps.merge.domain.context_merge import (
     TABLE_GAP_MARKER,
     _get_structure_by_table_uid,
     _join_splits_with_header_dedup,
@@ -19,11 +19,11 @@ from research.steps.retrieval.domain.models import ChunkHit, ChunkPayload
 
 TABLE_PLACEHOLDER_TEMPLATE = "<table {}>"
 
-_PATCH_STRUCTURE = "research.steps.retrieval.domain.merge.context_merge._get_structure_chunk"
-_PATCH_SPLITS = "research.steps.retrieval.domain.merge.context_merge._get_table_splits_sorted"
-_PATCH_SELECTED = "research.steps.retrieval.domain.merge.context_merge._fetch_selected_table_chunks"
-_PATCH_BY_UID = "research.steps.retrieval.domain.merge.context_merge._get_structure_by_table_uid"
-_PATCH_BUILD = "research.steps.retrieval.domain.merge.context_merge.build_merged_section"
+_PATCH_STRUCTURE = "research.steps.merge.domain.context_merge._get_structure_chunk"
+_PATCH_SPLITS = "research.steps.merge.domain.context_merge._get_table_splits_sorted"
+_PATCH_SELECTED = "research.steps.merge.domain.context_merge._fetch_selected_table_chunks"
+_PATCH_BY_UID = "research.steps.merge.domain.context_merge._get_structure_by_table_uid"
+_PATCH_BUILD = "research.steps.merge.domain.context_merge.build_merged_section"
 
 
 def _stub_qdrant() -> MagicMock:

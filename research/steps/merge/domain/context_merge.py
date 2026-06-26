@@ -286,7 +286,7 @@ def _select_optional_table_splits(
 
 
 class MergedChunkRow(BaseModel):
-    """One merged row from retrieval hits."""
+    """One merged row from retrieval search hits."""
 
     display_point_id: int
     merged_text: str

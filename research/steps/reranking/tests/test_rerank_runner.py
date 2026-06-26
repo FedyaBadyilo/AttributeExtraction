@@ -10,7 +10,7 @@ from research.steps.attribute_grouping.domain.models import (
     ClassAttribute,
     ClassAttributeSet,
 )
-from research.steps.retrieval.domain.models import MergedChunk, RetrievalResult
+from research.steps.merge.domain.models import MergedChunk, MergeResult
 from research.steps.reranking.domain.rerank.runner import rerank_merged_contexts
 
 
@@ -57,11 +57,11 @@ def _merged_chunk(label: str, display_point_id: int | None = None) -> MergedChun
     )
 
 
-def _retrieval_result(
+def _merge_result(
     attr_id: str,
     merged_chunks: list[MergedChunk],
-) -> RetrievalResult:
-    return RetrievalResult(attribute_id=attr_id, chunks=[], merged_chunks=merged_chunks)
+) -> MergeResult:
+    return MergeResult(attribute_id=attr_id, merged_chunks=merged_chunks)
 
 
 @patch("research.steps.reranking.domain.rerank.runner.get_langfuse_handler", return_value=None)
@@ -74,7 +74,7 @@ def test_empty_merged_chunks_returns_empty_order(
     mock_get_llm.return_value = mock_llm
 
     results = rerank_merged_contexts(
-        [_retrieval_result("attr1", [])],
+        [_merge_result("attr1", [])],
         _attr_set(),
         _config(),
         priority_by_point_id={},
@@ -99,7 +99,7 @@ def test_worker_exception_uses_fallback_top_k(
 
     chunks = [_merged_chunk(f"c{i}") for i in range(1, 8)]
     results = rerank_merged_contexts(
-        [_retrieval_result("attr1", chunks)],
+        [_merge_result("attr1", chunks)],
         _attr_set(),
         _config(),
         priority_by_point_id={},
@@ -144,7 +144,7 @@ def test_rerank_sorts_by_score_desc_then_truncates_top_k(
 
     chunks = [_merged_chunk("c1"), _merged_chunk("c2"), _merged_chunk("c3")]
     results = rerank_merged_contexts(
-        [_retrieval_result("attr1", chunks)],
+        [_merge_result("attr1", chunks)],
         _attr_set(),
         _config(),
         priority_by_point_id={},

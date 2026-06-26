@@ -2,7 +2,7 @@
 
 ## Назначение
 
-Гибридный поиск по Qdrant-коллекции (dense + client-side BM25, RRF) для каждого атрибута класса, затем merge structure/table чанков в контекстные блоки для downstream extraction.
+Гибридный поиск по Qdrant-коллекции (dense + client-side BM25, RRF) для каждого атрибута класса. Шаг возвращает только search hits; сборка контекстных блоков выполняется отдельным шагом `merge`.
 
 ## Входные данные
 
@@ -14,7 +14,7 @@
 
 ## Выходные данные
 
-- `research/steps/retrieval/output/{eos_id}_retrieval.json` — список `RetrievalResult` (hits + `merged_chunks`).
+- `research/steps/retrieval/output/{eos_id}_search.json` — список `AttributeSearchResult` (attribute id + search hits).
 
 ## `domain/`
 
@@ -22,10 +22,8 @@
 |---|---|
 | `runner.py` | `run_retrieval` |
 | `query.py` | `build_search_query` |
-| `models.py` | `ChunkHit`, `RetrievalResult`, `MergedChunk` |
+| `models.py` | `ChunkPayload`, `ChunkHit`, `AttributeSearchResult` |
 | `search/runner.py` | hybrid Qdrant search (`search_attributes`) |
-| `merge/context_merge.py` | structure+table merge через Qdrant scroll |
-| `merge/runner.py` | `merge_context_chunks` |
 
 BM25-запрос — `embed_sparse_queries` из `vectorizing` (симметрично индексации). Point id — целочисленный глобальный индекс в коллекции `eos_id`; `metadata.document_chunk_index` — индекс чанка внутри PDF (`metadata.file_name`).
 

@@ -5,7 +5,7 @@ from typing import Any
 from qdrant_client import QdrantClient
 
 from research.steps.attribute_grouping.domain.models import AttributeGroups, ClassAttributeSet
-from research.steps.retrieval.domain.models import RetrievalResult
+from research.steps.merge.domain.models import MergeResult
 from research.steps.reranking.domain.grouping.runner import build_grouped_context_result
 from research.steps.reranking.domain.models import GroupedContextResult
 from research.steps.reranking.domain.post_merge.runner import rebuild_grouped_chunks
@@ -13,7 +13,7 @@ from research.steps.reranking.domain.rerank.runner import rerank_merged_contexts
 
 
 def run_reranking(
-    retrieval_results: list[RetrievalResult],
+    merge_results: list[MergeResult],
     attr_set: ClassAttributeSet,
     config: dict[str, Any],
     attr_groups: AttributeGroups,
@@ -24,7 +24,7 @@ def run_reranking(
     execution_variant: str | None = None,
 ) -> GroupedContextResult:
     rerank_attrs = rerank_merged_contexts(
-        retrieval_results,
+        merge_results,
         attr_set,
         config,
         priority_by_point_id=priority_by_point_id,

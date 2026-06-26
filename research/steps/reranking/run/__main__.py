@@ -20,14 +20,16 @@ from research.steps.attribute_grouping.domain.models import (
     ClassAttribute,
     ClassAttributeSet,
 )
+from research.steps.merge.domain.models import MergeResult
 from research.steps.ocr.domain.models import SourceFile
-from research.steps.retrieval.domain.models import RetrievalResult
+from research.steps.retrieval.domain.models import AttributeSearchResult
 from research.steps.retrieval.domain.query import normalize_execution_variant
 from research.steps.reranking.domain import run_reranking
 
 logger = logging.getLogger(__name__)
 
 RETRIEVAL_OUTPUT_DIR = Path(__file__).resolve().parents[2] / "retrieval" / "output"
+MERGE_OUTPUT_DIR = Path(__file__).resolve().parents[2] / "merge" / "output"
 ATTR_GROUPING_OUTPUT_DIR = Path(__file__).resolve().parents[2] / "attribute_grouping" / "output"
 OUTPUT_DIR = Path(__file__).resolve().parent.parent / "output"
 _CLASS_ATTR_FIELDS = frozenset(ClassAttribute.model_fields)
@@ -91,18 +93,26 @@ def main() -> None:
     total_eos = len(eos_ids)
 
     for i, eos_id in enumerate(eos_ids, start=1):
-        retrieval_path = RETRIEVAL_OUTPUT_DIR / f"{eos_id}_retrieval.json"
-        if not retrieval_path.is_file():
-            raise FileNotFoundError(f"Missing retrieval output: {retrieval_path}")
+        search_path = RETRIEVAL_OUTPUT_DIR / f"{eos_id}_search.json"
+        if not search_path.is_file():
+            raise FileNotFoundError(f"Missing retrieval search output: {search_path}")
 
-        retrieval_results = [
-            RetrievalResult.model_validate(row)
-            for row in json.loads(retrieval_path.read_text(encoding="utf-8"))
+        search_rows = [
+            AttributeSearchResult.model_validate(row)
+            for row in json.loads(search_path.read_text(encoding="utf-8"))
+        ]
+        merge_path = MERGE_OUTPUT_DIR / f"{eos_id}_merge.json"
+        if not merge_path.is_file():
+            raise FileNotFoundError(f"Missing merge output: {merge_path}")
+
+        merge_results = [
+            MergeResult.model_validate(row)
+            for row in json.loads(merge_path.read_text(encoding="utf-8"))
         ]
         priority_by_point_id = {
             hit.id: priority_by_filename.get(hit.payload.metadata.file_name, 0)
-            for result in retrieval_results
-            for hit in result.chunks
+            for row in search_rows
+            for hit in row.chunks
         }
         execution_variant = _execution_variant_for_eos(by_eos_id[eos_id])
         collection_name = config["QDRANT_COLLECTION_TEMPLATE"].format(eos_id=eos_id)
@@ -116,7 +126,7 @@ def main() -> None:
             execution_variant,
         )
         result = run_reranking(
-            retrieval_results,
+            merge_results,
             attr_set,
             config,
             attr_groups,

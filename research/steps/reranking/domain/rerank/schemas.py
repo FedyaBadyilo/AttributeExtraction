@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
-from research.steps.retrieval.domain.models import MergedChunk
+from research.steps.merge.domain.models import MergedChunk
 
 CHUNK_NUMBER_DESCRIPTION = (
     "Chunk number as in <chunk number=\"N\"> in this request only. "

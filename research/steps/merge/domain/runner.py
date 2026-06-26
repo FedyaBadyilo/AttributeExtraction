@@ -8,28 +8,29 @@ from infra.qdrant import get_qdrant_client
 from qdrant_client import QdrantClient
 
 from research.steps.common.downstream_text import remove_attachment_placeholders
-from research.steps.retrieval.domain.merge.context_merge import get_merged_chunks_for_attribute
-from research.steps.retrieval.domain.models import AttributeSearchResult, MergedChunk
+from research.steps.merge.domain.context_merge import get_merged_chunks_for_attribute
+from research.steps.merge.domain.models import MergedChunk, MergeResult
+from research.steps.retrieval.domain.models import AttributeSearchResult
 
 
-def merge_context_chunks(
+def run_merge(
     search_rows: list[AttributeSearchResult],
     collection_name: str,
     config: dict[str, Any],
     *,
     qdrant: QdrantClient | None = None,
-) -> list[list[MergedChunk]]:
-    """Return one merged-chunk list per search row (same order)."""
+) -> list[MergeResult]:
+    """Return one merge result per search row (same order)."""
     qdrant = qdrant or get_qdrant_client(config)
-    retrieval_cfg = config.get("RETRIEVAL", {})
-    expansion_char_budget_structure = int(retrieval_cfg["expansion_char_budget_structure"])
-    expansion_char_budget_table = int(retrieval_cfg["expansion_char_budget_table"])
+    merge_cfg = config["MERGE"]
+    expansion_char_budget_structure = int(merge_cfg["expansion_char_budget_structure"])
+    expansion_char_budget_table = int(merge_cfg["expansion_char_budget_table"])
 
-    out: list[list[MergedChunk]] = []
+    out: list[MergeResult] = []
 
     for row in search_rows:
         if not row.chunks:
-            out.append([])
+            out.append(MergeResult(attribute_id=row.attribute_id, merged_chunks=[]))
             continue
 
         rows = get_merged_chunks_for_attribute(
@@ -51,6 +52,6 @@ def merge_context_chunks(
                 )
             )
 
-        out.append(merged_chunks)
+        out.append(MergeResult(attribute_id=row.attribute_id, merged_chunks=merged_chunks))
 
     return out

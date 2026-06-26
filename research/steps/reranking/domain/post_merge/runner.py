@@ -5,8 +5,8 @@ from collections import defaultdict
 from qdrant_client import QdrantClient
 
 from research.steps.common.downstream_text import remove_attachment_placeholders
-from research.steps.retrieval.domain.merge.context_merge import build_merged_section
-from research.steps.retrieval.domain.models import MergedChunk
+from research.steps.merge.domain.context_merge import build_merged_section
+from research.steps.merge.domain.models import MergedChunk
 from research.steps.reranking.domain.models import GroupedChunks, GroupedContextResult
 
 

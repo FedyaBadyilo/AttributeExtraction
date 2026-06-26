@@ -5,7 +5,7 @@ from __future__ import annotations
 from unittest.mock import MagicMock
 
 from research.steps.attribute_grouping.domain.models import AttributeGroup, AttributeGroups, ClassAttributeSet  # noqa: E501
-from research.steps.retrieval.domain.models import MergedChunk
+from research.steps.merge.domain.models import MergedChunk
 from research.steps.reranking.domain.grouping.runner import (
     _attr_to_source_point_ids,
     build_grouped_context_result,

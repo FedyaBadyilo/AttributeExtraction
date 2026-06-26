@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from research.steps.attribute_grouping.domain.models import ClassAttribute
 from research.steps.common.downstream_text import sanitize_context_for_extraction
-from research.steps.retrieval.domain.models import MergedChunk
+from research.steps.merge.domain.models import MergedChunk
 
 SYSTEM_INSTRUCTION = """# Role
 You are an attribute extraction system for technical specification documents (ТЗ).

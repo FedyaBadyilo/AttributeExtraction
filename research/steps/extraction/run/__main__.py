@@ -17,7 +17,7 @@ from research.datasets.access import load_class_attribute_sets, load_examples_ma
 from research.steps.attribute_grouping.domain.models import ClassAttribute, ClassAttributeSet
 from research.steps.extraction.domain import run_extraction
 from research.steps.ocr.domain.models import SourceFile
-from research.steps.retrieval.domain.models import RetrievalResult
+from research.steps.retrieval.domain.models import AttributeSearchResult
 from research.steps.retrieval.domain.query import normalize_execution_variant
 from research.steps.reranking.domain.models import GroupedContextResult
 
@@ -74,18 +74,18 @@ def main() -> None:
         class_code = entries[0].class_code
         attr_set = _load_attr_set(class_code)
 
-        retrieval_path = RETRIEVAL_OUTPUT_DIR / f"{eos_id}_retrieval.json"
-        if not retrieval_path.is_file():
-            raise FileNotFoundError(f"Missing retrieval output: {retrieval_path}")
+        search_path = RETRIEVAL_OUTPUT_DIR / f"{eos_id}_search.json"
+        if not search_path.is_file():
+            raise FileNotFoundError(f"Missing retrieval search output: {search_path}")
 
-        retrieval_results = [
-            RetrievalResult.model_validate(row)
-            for row in json.loads(retrieval_path.read_text(encoding="utf-8"))
+        search_rows = [
+            AttributeSearchResult.model_validate(row)
+            for row in json.loads(search_path.read_text(encoding="utf-8"))
         ]
         priority_by_point_id = {
             hit.id: priority_by_filename.get(hit.payload.metadata.file_name, 0)
-            for result in retrieval_results
-            for hit in result.chunks
+            for row in search_rows
+            for hit in row.chunks
         }
 
         reranking_path = RERANKING_OUTPUT_DIR / f"{eos_id}_reranking.json"

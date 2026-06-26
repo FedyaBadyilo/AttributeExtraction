@@ -72,6 +72,8 @@ RETRIEVAL:
   prefetch_limit_dense: 20
   prefetch_limit_bm25: 20
   limit: 10
+
+MERGE:
   expansion_char_budget_structure: 3000
   expansion_char_budget_table: 8000
 

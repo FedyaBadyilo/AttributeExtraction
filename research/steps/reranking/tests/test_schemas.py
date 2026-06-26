@@ -4,7 +4,7 @@ from research.steps.reranking.domain.rerank.schemas import (
     build_attribute_rerank_response_model,
     chunk_numbers_to_source_point_ids,
 )
-from research.steps.retrieval.domain.models import MergedChunk
+from research.steps.merge.domain.models import MergedChunk
 
 
 def _merged_chunk(label: str, *, point_id: int = 1) -> MergedChunk:

@@ -21,7 +21,7 @@ from research.steps.extraction.domain.prompts import (
     build_system_prompt,
     build_user_prompt,
 )
-from research.steps.retrieval.domain.models import MergedChunk
+from research.steps.merge.domain.models import MergedChunk
 from research.steps.reranking.domain.models import GroupedChunks, GroupedContextResult, RerankChunk
 
 logger = logging.getLogger(__name__)
