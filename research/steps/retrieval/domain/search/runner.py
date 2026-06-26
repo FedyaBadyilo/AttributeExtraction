@@ -33,6 +33,48 @@ def _embed_dense_query(text: str, config: dict[str, Any]) -> list[float]:
     return embedder.embed_query(text)
 
 
+def _make_hybrid_query_request(
+    *,
+    limit: int,
+    prefetch_limit_dense: int,
+    prefetch_limit_bm25: int,
+    dense_vector: list[float],
+    sparse_vector: qdrant_models.SparseVector,
+) -> qdrant_models.QueryRequest:
+    return qdrant_models.QueryRequest(
+        prefetch=[
+            qdrant_models.Prefetch(
+                query=dense_vector,
+                using=DENSE_VECTOR_NAME,
+                limit=prefetch_limit_dense,
+            ),
+            qdrant_models.Prefetch(
+                query=sparse_vector,
+                using=SPARSE_VECTOR_NAME,
+                limit=prefetch_limit_bm25,
+            ),
+        ],
+        query=qdrant_models.FusionQuery(fusion=qdrant_models.Fusion.RRF),
+        limit=limit,
+        with_payload=True,
+    )
+
+
+def _hits_from_query_response(response: qdrant_models.QueryResponse, limit: int) -> list[ChunkHit]:
+    hits: list[ChunkHit] = []
+    for point in response.points:
+        payload = ChunkPayload.model_validate(point.payload)
+        hits.append(
+            ChunkHit(
+                id=int(point.id),
+                score=point.score,
+                payload=payload,
+            )
+        )
+    hits.sort(key=lambda hit: -hit.score)
+    return hits[:limit]
+
+
 def _hybrid_search(
     qdrant: QdrantClient,
     collection_name: str,
@@ -43,43 +85,18 @@ def _hybrid_search(
     dense_vector: list[float],
     sparse_vector: qdrant_models.SparseVector,
 ) -> list[ChunkHit]:
-    requests = [
-        qdrant_models.QueryRequest(
-            prefetch=[
-                qdrant_models.Prefetch(
-                    query=dense_vector,
-                    using=DENSE_VECTOR_NAME,
-                    limit=prefetch_limit_dense,
-                ),
-                qdrant_models.Prefetch(
-                    query=sparse_vector,
-                    using=SPARSE_VECTOR_NAME,
-                    limit=prefetch_limit_bm25,
-                ),
-            ],
-            query=qdrant_models.FusionQuery(fusion=qdrant_models.Fusion.RRF),
-            limit=limit,
-            with_payload=True,
-        ),
-    ]
+    request = _make_hybrid_query_request(
+        limit=limit,
+        prefetch_limit_dense=prefetch_limit_dense,
+        prefetch_limit_bm25=prefetch_limit_bm25,
+        dense_vector=dense_vector,
+        sparse_vector=sparse_vector,
+    )
     responses = qdrant.query_batch_points(
         collection_name=collection_name,
-        requests=requests,
+        requests=[request],
     )
-
-    hits: list[ChunkHit] = []
-    for resp in responses:
-        for point in resp.points:
-            payload = ChunkPayload.model_validate(point.payload)
-            hits.append(
-                ChunkHit(
-                    id=int(point.id),
-                    score=point.score,
-                    payload=payload,
-                )
-            )
-    hits.sort(key=lambda hit: -hit.score)
-    return hits[:limit]
+    return _hits_from_query_response(responses[0], limit)
 
 
 def search_attributes(
@@ -108,26 +125,40 @@ def search_attributes(
     )
 
     qdrant = qdrant or get_qdrant_client(config)
-    results: list[AttributeSearchResult] = []
+    results_by_id: dict[str, AttributeSearchResult] = {}
+    batch_attribute_ids: list[str] = []
+    batch_requests: list[qdrant_models.QueryRequest] = []
 
     for attribute_id, attr in attrs_by_id.items():
         query_text = build_search_query(attr, execution_variant=execution_variant)
         if not query_text:
-            results.append(AttributeSearchResult(attribute_id=attribute_id, chunks=[]))
+            results_by_id[attribute_id] = AttributeSearchResult(attribute_id=attribute_id, chunks=[])
             continue
 
         dense_vector = _embed_dense_query(query_text, config)
         sparse_vector = embed_sparse_queries([query_text])[0]
-        chunk_hits = _hybrid_search(
-            qdrant,
-            collection_name,
-            limit=result_limit,
-            prefetch_limit_dense=pf_dense,
-            prefetch_limit_bm25=pf_bm25,
-            dense_vector=dense_vector,
-            sparse_vector=sparse_vector,
+        batch_attribute_ids.append(attribute_id)
+        batch_requests.append(
+            _make_hybrid_query_request(
+                limit=result_limit,
+                prefetch_limit_dense=pf_dense,
+                prefetch_limit_bm25=pf_bm25,
+                dense_vector=dense_vector,
+                sparse_vector=sparse_vector,
+            )
         )
-        results.append(AttributeSearchResult(attribute_id=attribute_id, chunks=chunk_hits))
-        logger.info("Attribute %s: %d chunks", attribute_id, len(chunk_hits))
 
-    return results
+    if batch_requests:
+        responses = qdrant.query_batch_points(
+            collection_name=collection_name,
+            requests=batch_requests,
+        )
+        for attribute_id, response in zip(batch_attribute_ids, responses, strict=True):
+            chunk_hits = _hits_from_query_response(response, result_limit)
+            results_by_id[attribute_id] = AttributeSearchResult(
+                attribute_id=attribute_id,
+                chunks=chunk_hits,
+            )
+            logger.info("Attribute %s: %d chunks", attribute_id, len(chunk_hits))
+
+    return [results_by_id[attribute_id] for attribute_id in attrs_by_id]
