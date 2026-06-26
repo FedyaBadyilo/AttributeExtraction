@@ -82,5 +82,8 @@ class LLMStringJudge:
         else:
             parsed = result
         if not isinstance(parsed, StringValueJudgeResult):
-            return False
+            raise ValueError(
+                "LLM string judge returned unexpected payload for "
+                f"eos_id={case.eos_id}, attr_id={case.attr_id}: {parsed!r}"
+            )
         return parsed.same_value

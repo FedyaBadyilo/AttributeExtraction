@@ -75,7 +75,7 @@ def test_compute_metrics_priority_and_values() -> None:
         "fp2_count",
         "fn_count",
     ]
-    assert metrics["accuracy"] == 0.3333
+    assert metrics["accuracy"] == pytest.approx(1 / 3)
     assert metrics["count"] == 3
     assert metrics["errors"] == 1
     assert metrics["hc_accuracy"] == 1

@@ -62,7 +62,7 @@ def build_ground_truth_index(rows: list[dict[str, Any]]) -> dict[tuple[int, str]
             eos_id=eos_id,
             attr_id=attr_id,
             attr_name=str(row["attr_name"]),
-            value=row.get("value"),
+            value=row["value"],
         )
     return index
 

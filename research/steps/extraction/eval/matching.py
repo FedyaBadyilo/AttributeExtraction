@@ -81,31 +81,13 @@ def _matches_string_deterministic(gt_value: str, pred_value: str) -> tuple[bool,
 
 
 def _matches_number(gt_value: Any, pred_value: Any) -> bool:
-    try:
-        gt_number = float(gt_value)
-        pred_number = float(pred_value)
-    except (TypeError, ValueError):
-        return False
-    return math.isclose(gt_number, pred_number, rel_tol=0.0, abs_tol=0.0)
+    return math.isclose(float(gt_value), float(pred_value), rel_tol=0.0, abs_tol=0.0)
 
 
-def _parse_range(value: Any) -> list[float] | None:
-    if not isinstance(value, list) or len(value) != 2:
-        return None
-    try:
-        return [float(value[0]), float(value[1])]
-    except (TypeError, ValueError):
-        return None
-
-
-def _matches_range(gt_value: Any, pred_value: Any) -> bool:
-    gt_range = _parse_range(gt_value)
-    pred_range = _parse_range(pred_value)
-    if gt_range is None or pred_range is None:
-        return False
+def _matches_range(gt_value: list[float], pred_value: list[float]) -> bool:
     return (
-        math.isclose(gt_range[0], pred_range[0], rel_tol=0.0, abs_tol=0.0)
-        and math.isclose(gt_range[1], pred_range[1], rel_tol=0.0, abs_tol=0.0)
+        math.isclose(gt_value[0], pred_value[0], rel_tol=0.0, abs_tol=0.0)
+        and math.isclose(gt_value[1], pred_value[1], rel_tol=0.0, abs_tol=0.0)
     )
 
 

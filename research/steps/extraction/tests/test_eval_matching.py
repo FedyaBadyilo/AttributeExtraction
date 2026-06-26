@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from research.steps.attribute_grouping.domain.models import AttrType
 from research.steps.extraction.eval.matching import (
     confidence_label,
@@ -32,6 +34,11 @@ def test_range_match() -> None:
 
     assert result.is_match
     assert result.match_method == "range_exact"
+
+
+def test_number_match_rejects_invalid_gt() -> None:
+    with pytest.raises(ValueError):
+        match_values(gt_value="not-a-number", pred_value=10, attr_type=AttrType.NUMBER)
 
 
 def test_enum_list_match_ignores_order() -> None:
