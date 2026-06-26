@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import re
 from typing import Any
 
 from research.datasets.access import load_ground_truth
+from research.datasets.build.ground_truth import is_empty_ground_truth_value
 
 from apps.rag_labeling.config_paths import (
     get_attributes_set_order,
@@ -13,21 +13,6 @@ from apps.rag_labeling.config_paths import (
     get_class_code,
     get_source_files_for_eos,
 )
-
-_PLACEHOLDER_VALUES = frozenset({
-    "-",
-    "—",
-    "–",
-    "-‡-",
-    "n/a",
-    "na",
-    "null",
-    "none",
-    "нет",
-    "н/д",
-    "н\\д",
-})
-
 
 def normalize_execution_variant(execution_variant: Any) -> str | None:
     if execution_variant is None:
@@ -42,13 +27,7 @@ def normalize_execution_variant(execution_variant: Any) -> str | None:
 
 def is_empty(value: object) -> bool:
     """Return True when a ground-truth value should be excluded from labeling tasks."""
-    if value is None:
-        return True
-    text = str(value).strip()
-    if not text:
-        return True
-    normalized = re.sub(r"\s+", "", text).lower()
-    return normalized in _PLACEHOLDER_VALUES
+    return is_empty_ground_truth_value(value)
 
 
 def execution_variant_for_eos(eos_id: int) -> str | None:

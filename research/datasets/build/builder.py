@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from research.datasets.build import attr_details, io, manifest, nci, rules
+from research.datasets.build import attr_details, ground_truth, io, manifest, nci, rules
 
 
 def build_dataset(manifest_path: Path, output_dir: Path) -> None:
@@ -32,7 +32,10 @@ def build_dataset(manifest_path: Path, output_dir: Path) -> None:
             for attr in attrs
         ]
 
-    ground_truth_rows = nci.fetch_ground_truth(gids)
+    ground_truth_rows = [
+        ground_truth.normalize_ground_truth_row(row)
+        for row in nci.fetch_ground_truth(gids)
+    ]
 
     examples_enriched = [
         {**ex, "class_code": mtr_by_gid[ex["gid"]]["class_code"]}
