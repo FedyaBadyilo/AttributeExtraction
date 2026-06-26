@@ -188,16 +188,11 @@ def _extract_group(
             )
             raw_quote = parsed.raw_quote
             unit = getattr(parsed, "unit", None) if attr.units else None
-
-            if attr.attr_type == AttrType.RANGE:
-                value: Any = [parsed.value_min, parsed.value_max]
-            else:
-                value = parsed.value
-
+            
             extracted_items.append(
                 ExtractedAttributeItem(
                     attribute_id=aid,
-                    value=value,
+                    value=parsed.value,
                     unit=unit,
                     source_section_id=source_section_id,
                     rerank_score=None,

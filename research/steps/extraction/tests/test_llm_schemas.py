@@ -37,11 +37,7 @@ def test_build_extraction_schema_returns_model_per_attr_type(attr_type: AttrType
     assert schema.__name__.startswith("_FinalSchema")
     assert "source_chunk" in schema.model_fields
     assert "raw_quote" in schema.model_fields
-    if attr_type == AttrType.RANGE:
-        assert "value_min" in schema.model_fields
-        assert "value_max" in schema.model_fields
-    elif attr_type != AttrType.RANGE:
-        assert "value" in schema.model_fields
+    assert "value" in schema.model_fields
 
 
 def test_source_chunk_enum_from_chunk_count() -> None:
@@ -117,7 +113,66 @@ def test_build_group_extraction_response_model_tuple_length() -> None:
 def test_base_schema_classes_exist() -> None:
     assert ExtractionSchemaString.model_fields["value"].annotation == str | None
     assert ExtractionSchemaNumber.model_fields["value"].annotation == int | float | None
-    assert ExtractionSchemaRange.model_fields["value_min"].annotation == float | None
+    assert ExtractionSchemaRange.model_fields["value"].annotation == list[float] | None
     assert ExtractionSchemaEnum.model_fields["value"].annotation == str | None
     assert ExtractionSchemaEnumList.model_fields["value"].annotation == list[str] | None
     assert ExtractionSchemaBool.model_fields["value"].annotation == bool | None
+
+
+def test_range_value_rejects_min_greater_than_max() -> None:
+    with pytest.raises(ValueError, match="min must be <= max"):
+        ExtractionSchemaRange(source_chunk=None, value=[10.0, 1.0])
+
+
+def test_range_schema_accepts_null_value() -> None:
+    schema = build_extraction_schema(
+        AttrType.RANGE,
+        2,
+        has_unit=False,
+        allowed_values=None,
+        units=None,
+    )
+    item = schema.model_validate(
+        {
+            "source_chunk": None,
+            "value": None,
+            "raw_quote": None,
+        }
+    )
+    assert item.value is None
+
+
+def test_range_schema_accepts_bounds() -> None:
+    schema = build_extraction_schema(
+        AttrType.RANGE,
+        2,
+        has_unit=False,
+        allowed_values=None,
+        units=None,
+    )
+    item = schema.model_validate(
+        {
+            "source_chunk": 1,
+            "value": [0.0, 70.0],
+            "raw_quote": "0‡70",
+        }
+    )
+    assert item.value == [0.0, 70.0]
+
+
+def test_range_schema_rejects_partial_bounds() -> None:
+    schema = build_extraction_schema(
+        AttrType.RANGE,
+        2,
+        has_unit=False,
+        allowed_values=None,
+        units=None,
+    )
+    with pytest.raises(ValueError):
+        schema.model_validate(
+            {
+                "source_chunk": None,
+                "value": [0.0],
+                "raw_quote": None,
+            }
+        )

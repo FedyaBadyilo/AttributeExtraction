@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Self
 
-from pydantic import BaseModel, Field, create_model
+from pydantic import BaseModel, Field, create_model, model_validator
 
 from research.steps.attribute_grouping.domain.models import AttrType
 
@@ -79,12 +79,21 @@ class ExtractionSchemaNumber(ExtractionResponseBase):
 
 
 class ExtractionSchemaRange(ExtractionResponseBase):
-    value_min: float | None = Field(
-        description="Lower bound of the range stated in context. Null if not explicitly present.",
+    value: list[float] | None = Field(
+        default=None,
+        min_length=2,
+        max_length=2,
+        description=(
+            "Numeric range as [min, max] stated in context. "
+            "Null if the range is not explicitly present."
+        ),
     )
-    value_max: float | None = Field(
-        description="Upper bound of the range stated in context. Null if not explicitly present.",
-    )
+
+    @model_validator(mode="after")
+    def min_lte_max(self) -> Self:
+        if self.value is not None and self.value[0] > self.value[1]:
+            raise ValueError("min must be <= max")
+        return self
 
 
 class ExtractionSchemaEnum(ExtractionResponseBase):
