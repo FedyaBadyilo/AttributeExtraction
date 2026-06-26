@@ -7,7 +7,7 @@ from typing import Any
 from infra.qdrant import get_qdrant_client
 from qdrant_client import QdrantClient
 
-from research.steps.common.downstream_text import remove_attachment_placeholders
+from research.steps.common.downstream_text import remove_placeholder_blocks
 from research.steps.merge.domain.context_merge import get_merged_chunks_for_attribute
 from research.steps.merge.domain.models import MergedChunk, MergeResult
 from research.steps.retrieval.domain.models import AttributeSearchResult
@@ -46,7 +46,7 @@ def run_merge(
                 MergedChunk(
                     source_point_ids=merged_row.source_point_ids,
                     display_point_id=merged_row.display_point_id,
-                    content=remove_attachment_placeholders(merged_row.merged_text),
+                    content=remove_placeholder_blocks(merged_row.merged_text),
                     header_path=merged_row.header_path,
                     section_id=merged_row.section_id,
                 )

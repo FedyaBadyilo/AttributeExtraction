@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import re
 
-_RE_TABLE_PLACEHOLDER = re.compile(r"<table [^>]+>")
-_RE_ATTACH_PLACEHOLDER = re.compile(r"<attachment [^>]+>")
+from research.steps.common.downstream_text import remove_placeholder_blocks
+
 _RE_BOLD = re.compile(r"\*\*(.+?)\*\*", re.DOTALL)
 _RE_ITALIC = re.compile(r"\*(.+?)\*", re.DOTALL)
 _RE_HEADER_PREFIX = re.compile(r"^#{1,6}\s+", re.MULTILINE)
@@ -13,8 +13,7 @@ _RE_HEADER_PREFIX = re.compile(r"^#{1,6}\s+", re.MULTILINE)
 
 def strip_markdown_for_indexing(content: str) -> str:
     """Remove markdown symbols from chunk content for cleaner indexing."""
-    content = _RE_TABLE_PLACEHOLDER.sub("", content)
-    content = _RE_ATTACH_PLACEHOLDER.sub("", content)
+    content = remove_placeholder_blocks(content)
     content = _RE_BOLD.sub(r"\1", content)
     content = _RE_ITALIC.sub(r"\1", content)
     content = _RE_HEADER_PREFIX.sub("", content)

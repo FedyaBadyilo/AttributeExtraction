@@ -4,7 +4,7 @@ from collections import defaultdict
 
 from qdrant_client import QdrantClient
 
-from research.steps.common.downstream_text import remove_attachment_placeholders
+from research.steps.common.downstream_text import remove_placeholder_blocks
 from research.steps.merge.domain.context_merge import build_merged_section
 from research.steps.merge.domain.models import MergedChunk
 from research.steps.reranking.domain.models import GroupedChunks, GroupedContextResult
@@ -45,7 +45,7 @@ def rebuild_grouped_chunks(
                 MergedChunk(
                     source_point_ids=new_row.source_point_ids,
                     display_point_id=new_row.display_point_id,
-                    content=remove_attachment_placeholders(new_row.merged_text),
+                    content=remove_placeholder_blocks(new_row.merged_text),
                     header_path=original.header_path or new_row.header_path,
                     section_id=section_id,
                 )

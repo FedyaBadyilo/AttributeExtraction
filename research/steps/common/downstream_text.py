@@ -1,4 +1,4 @@
-"""Sanitize context text before downstream LLM-facing steps."""
+"""Remove inserted placeholder blocks from text."""
 
 from __future__ import annotations
 
@@ -28,12 +28,7 @@ _ATTACH_BLOCK_RE = _block_re(ATTACH_BLOCK_TEMPLATE)
 _TABLE_BLOCK_RE = _block_re(TABLE_BLOCK_TEMPLATE)
 
 
-def remove_attachment_placeholders(content: str) -> str:
-    """Remove internal attachment markers from downstream context artifacts."""
-    return _ATTACH_BLOCK_RE.sub("", content)
-
-
-def sanitize_context_for_extraction(content: str) -> str:
-    """Remove unresolved internal placeholders before building extraction prompts."""
-    content = remove_attachment_placeholders(content)
+def remove_placeholder_blocks(content: str) -> str:
+    """Remove full attachment and table placeholder blocks inserted by markdown_formatting."""
+    content = _ATTACH_BLOCK_RE.sub("", content)
     return _TABLE_BLOCK_RE.sub("", content)

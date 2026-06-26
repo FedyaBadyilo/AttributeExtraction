@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from research.steps.attribute_grouping.domain.models import ClassAttribute
-from research.steps.common.downstream_text import sanitize_context_for_extraction
+from research.steps.common.downstream_text import remove_placeholder_blocks
 from research.steps.merge.domain.models import MergedChunk
 
 SYSTEM_INSTRUCTION = """# Role
@@ -96,7 +96,7 @@ def _format_context(
     for i, chunk in enumerate(chunks, start=1):
         file_priority = priority_by_point_id.get(chunk.display_point_id, 0)
         header_path_str = " > ".join(chunk.header_path)
-        content = sanitize_context_for_extraction(chunk.content)
+        content = remove_placeholder_blocks(chunk.content)
         parts.append(
             CHUNK_BLOCK_TEMPLATE.format(
                 chunk_number=i,
