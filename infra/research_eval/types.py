@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 class EvalResult(BaseModel):
     metrics: dict[str, float] = Field(default_factory=dict)
+    params: dict[str, str] = Field(default_factory=dict)
     artifacts: dict[str, Any] = Field(default_factory=dict)
 
 

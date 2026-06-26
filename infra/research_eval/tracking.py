@@ -63,6 +63,9 @@ def _artifact_log_path(key: str) -> str | None:
 
 
 def log_eval_result(result: EvalResult) -> None:
+    if result.params:
+        mlflow.log_params(result.params)
+
     if result.metrics:
         mlflow.log_metrics(result.metrics)
 

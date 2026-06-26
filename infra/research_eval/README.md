@@ -17,7 +17,7 @@ Copy `.env.example` to `.env` and set `MLFLOW_TRACKING_URI` for real runs.
 
 ## Contract
 
-- `EvalResult` — Pydantic: `metrics: dict[str, float]`, `artifacts: dict[str, Any]`
+- `EvalResult` — Pydantic: `metrics: dict[str, float]`, `params: dict[str, str]`, `artifacts: dict[str, Any]`
 - `BaseEvalAdapter` — ABC with `target: ClassVar[str]` and `evaluate(source) -> EvalResult`
 - MLflow **experiment** = `adapter_cls.target`
 - MLflow **run name** = CLI `--name`
