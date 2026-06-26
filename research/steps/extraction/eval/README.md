@@ -76,11 +76,13 @@ Metrics возвращаются в приоритетном порядке:
 
 Eval сохраняет только важные параметры pipeline config, которые напрямую влияют на результат extraction:
 
-- `EXTRACTION.llm_model_key`;
-- `EXTRACTION.llm_model`;
-- `EXTRACTION.confidence.threshold_value`;
-- `EXTRACTION.confidence.threshold_null`;
-- `EXTRACTION.confidence.max_second_score`.
+- `ATTRIBUTE_GROUPING.*` — размеры групп, similarity threshold, partition limit, LLM/embedder model keys and names;
+- `CHUNKING.*` — chunk token limits and embedder;
+- `VECTORIZING.*` — embedder;
+- `RETRIEVAL.*` — retrieval limits, prefetch limits, batch size and embedder;
+- `MERGE.*` — context expansion budgets;
+- `RERANKING.*` — rerank limits, grouping thresholds and rerank LLM;
+- `EXTRACTION.*` — extraction LLM, concurrency and confidence thresholds.
 
 Системные параметры eval, например `source`, `unit_matching_enabled` и `string_judge_enabled`, остаются в `summary.json`, но не логируются как MLflow params.
 
