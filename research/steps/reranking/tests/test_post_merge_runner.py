@@ -127,7 +127,7 @@ def test_rebuild_grouped_chunks_removes_attachment_placeholders() -> None:
         _PATCH_BUILD,
         return_value=MergedChunkRow(
             display_point_id=section_id,
-            merged_text="before <attachment attach_123> after",
+            merged_text="before\n<attachment attach_123>\n\nafter",
             header_path=[],
             source_point_ids=[section_id],
             section_id=section_id,
@@ -136,7 +136,7 @@ def test_rebuild_grouped_chunks_removes_attachment_placeholders() -> None:
         result = rebuild_grouped_chunks(grouped, MagicMock(), "col")
 
     rebuilt = result.groups[0].grouped_chunks[0]
-    assert rebuilt.content == "before  after"
+    assert rebuilt.content == "beforeafter"
     assert "<attachment" not in rebuilt.content
 
 
@@ -144,7 +144,11 @@ def test_extraction_context_removes_internal_placeholders() -> None:
     chunk = MergedChunk(
         source_point_ids=[1],
         display_point_id=1,
-        content="before <attachment attach_123> middle <table table_456> after",
+        content=(
+            "before\n<attachment attach_123>\n\n"
+            "middle\n<table table_456>\n\n"
+            "after"
+        ),
         header_path=["Section"],
         section_id=1,
     )
@@ -153,4 +157,4 @@ def test_extraction_context_removes_internal_placeholders() -> None:
 
     assert "<attachment" not in context
     assert "<table" not in context
-    assert "before  middle  after" in context
+    assert "beforemiddleafter" in context
