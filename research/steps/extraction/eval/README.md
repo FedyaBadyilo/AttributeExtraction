@@ -86,6 +86,10 @@ Eval сохраняет только важные параметры pipeline co
 
 Системные параметры eval, например `source`, `unit_matching_enabled` и `string_judge_enabled`, остаются в `summary.json`, но не логируются как MLflow params.
 
+## MLflow Dataset
+
+Adapter логирует ground truth через `mlflow.log_input()` (`context=eval`). MLflow сам считает `digest` по содержимому `ground_truth.jsonl` — его видно в run inputs.
+
 ## Artifacts
 
 Eval сохраняет:

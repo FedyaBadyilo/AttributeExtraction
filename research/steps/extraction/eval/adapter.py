@@ -2,11 +2,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import mlflow
+import pandas as pd
 from infra.config import get_config_and_env
 from infra.llm.callbacks import CompletionProgressCallback
 from infra.llm_observability.langfuse import get_langfuse_handler
 from infra.research_eval.types import BaseEvalAdapter, EvalResult
 from research.datasets.access import (
+    GROUND_TRUTH_FILENAME,
+    PROCESSED_DIR,
     load_class_attribute_sets,
     load_examples_manifest,
     load_ground_truth,
@@ -77,7 +81,8 @@ class ExtractionEvalAdapter(BaseEvalAdapter):
         source_dir = Path(source)
         examples = load_examples_manifest()
         universe = build_eval_universe(examples, load_class_attribute_sets())
-        gt_index = build_ground_truth_index(load_ground_truth())
+        ground_truth_rows = load_ground_truth()
+        gt_index = build_ground_truth_index(ground_truth_rows)
         eos_ids = sorted({slot.eos_id for slot in universe})
         predictions_by_eos = load_predictions_for_universe(source_dir, eos_ids)
 
@@ -112,4 +117,12 @@ class ExtractionEvalAdapter(BaseEvalAdapter):
         )
         artifacts = write_artifacts(rows=rows, summary=summary)
         params = pipeline_params_from_config()
+        mlflow.log_input(
+            mlflow.data.from_pandas(
+                pd.DataFrame(ground_truth_rows),
+                source=str(PROCESSED_DIR / GROUND_TRUTH_FILENAME),
+                name="extraction_ground_truth",
+            ),
+            context="eval",
+        )
         return EvalResult(metrics=metrics, params=params, artifacts=artifacts)

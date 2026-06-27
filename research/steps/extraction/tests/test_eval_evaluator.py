@@ -151,6 +151,7 @@ def test_adapter_smoke_without_default_llm(monkeypatch: pytest.MonkeyPatch, tmp_
         "research.steps.extraction.eval.adapter.pipeline_params_from_config",
         lambda: {"EXTRACTION.llm_model_key": "base_llm"},
     )
+    monkeypatch.setattr("research.steps.extraction.eval.adapter.mlflow.log_input", lambda *args, **kwargs: None)
 
     result = ExtractionEvalAdapter(use_default_string_judge=False).evaluate(source)
 
