@@ -16,7 +16,7 @@ RAG_LABELS_DIR = PROCESSED_DIR / "rag_labels"
 
 # Flat directory that contains all raw PDF files for the current dataset.
 # PDFs are identified by ``pdf_filename`` from examples_manifest.json.
-RAW_PDF_DIR = _REPO_ROOT / "data.local" / "input_data_raw" / "18010107"
+RAW_PDF_DIR = _REPO_ROOT / "data.local" / "input_data_raw"
 
 
 def load_examples_manifest() -> list[dict]:
