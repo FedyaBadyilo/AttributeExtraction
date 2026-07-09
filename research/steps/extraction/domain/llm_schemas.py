@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from typing import Any, Self
+from typing import Any
+
+from typing_extensions import Self
 
 from pydantic import BaseModel, Field, create_model, model_validator
 
