@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import logging
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from research.steps.attribute_grouping.domain.models import ClassAttribute, Clas
 logger = logging.getLogger(__name__)
 
 OUTPUT_DIR = Path(__file__).resolve().parent.parent / "output"
+OUTPUT_FILENAME = "attribute_groups.json"
 _CLASS_ATTR_FIELDS = frozenset(ClassAttribute.model_fields)
 
 
@@ -22,6 +24,8 @@ def main() -> None:
     config_logger()
     raw_sets = load_class_attribute_sets()
     OUTPUT_DIR.mkdir(exist_ok=True)
+
+    by_class: dict[str, dict] = {}
     for class_code, raw_attrs in raw_sets.items():
         logger.info("Processing class %s — %d attrs", class_code, len(raw_attrs))
         attrs = {
@@ -33,9 +37,14 @@ def main() -> None:
         attr_set = ClassAttributeSet(class_code=class_code, attributes=attrs)
         result = run_grouping(attr_set)
         logger.info("  groups: %d", len(result.groups))
-        output_path = OUTPUT_DIR / f"{class_code}_attribute_groups.json"
-        output_path.write_text(result.model_dump_json(indent=2), encoding="utf-8")
-        logger.info("  Written to %s", output_path)
+        by_class[class_code] = result.model_dump(mode="json")
+
+    output_path = OUTPUT_DIR / OUTPUT_FILENAME
+    output_path.write_text(
+        json.dumps(by_class, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    logger.info("Written %d classes -> %s", len(by_class), output_path)
 
 
 if __name__ == "__main__":

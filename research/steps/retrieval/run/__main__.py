@@ -37,23 +37,23 @@ def _execution_variant_for_eos(entries: list[SourceFile]) -> str | None:
     return None
 
 
-def _load_attrs_for_extraction() -> dict[str, ClassAttribute]:
+def _load_attrs_for_class(class_code: str) -> dict[str, ClassAttribute]:
     raw_sets = load_class_attribute_sets()
-    attrs_by_id: dict[str, ClassAttribute] = {}
-    for raw_attrs in raw_sets.values():
-        for raw in raw_attrs:
-            attr = _to_class_attribute(raw)
-            if attr.for_extraction:
-                attrs_by_id[attr.attr_id] = attr
+    if class_code not in raw_sets:
+        raise ValueError(f"class_code {class_code!r} not found in class_attribute_sets.json")
+    attrs_by_id = {
+        a.attr_id: a
+        for raw in raw_sets[class_code]
+        if (a := _to_class_attribute(raw)).for_extraction
+    }
+    if not attrs_by_id:
+        raise ValueError(f"No for_extraction attributes for class {class_code!r}")
     return attrs_by_id
 
 
 def main() -> None:
     config = get_config_and_env()
     source_files = [SourceFile.model_validate(e) for e in load_examples_manifest()]
-    attrs_by_id = _load_attrs_for_extraction()
-    if not attrs_by_id:
-        raise ValueError("No attributes with for_extraction=true in class_attribute_sets.json")
 
     by_eos_id: dict[int, list[SourceFile]] = defaultdict(list)
     for sf in source_files:
@@ -64,13 +64,17 @@ def main() -> None:
     total_eos = len(eos_ids)
 
     for i, eos_id in enumerate(eos_ids, start=1):
+        entries = by_eos_id[eos_id]
+        class_code = entries[0].class_code
+        attrs_by_id = _load_attrs_for_class(class_code)
         collection_name = config["QDRANT_COLLECTION_TEMPLATE"].format(eos_id=eos_id)
-        execution_variant = _execution_variant_for_eos(by_eos_id[eos_id])
+        execution_variant = _execution_variant_for_eos(entries)
         logger.info(
-            "[%d/%d] eos_id=%s  attrs=%d  execution_variant=%s  collection=%s",
+            "[%d/%d] eos_id=%s  class_code=%s  attrs=%d  execution_variant=%s  collection=%s",
             i,
             total_eos,
             eos_id,
+            class_code,
             len(attrs_by_id),
             execution_variant,
             collection_name,

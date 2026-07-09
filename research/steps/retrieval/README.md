@@ -7,8 +7,8 @@
 ## Входные данные
 
 - Qdrant-коллекция из шага `vectorizing` — `QDRANT_COLLECTION_TEMPLATE` с `{eos_id}`.
-- `research/datasets/processed/class_attribute_sets.json` — атрибуты класса (`for_extraction=true`).
-- `research/datasets/processed/examples_manifest.json` — список `eos_id` для debug-прогона.
+- `research/datasets/processed/class_attribute_sets.json` — атрибуты класса (`for_extraction=true`); для каждого `eos_id` берутся только атрибуты его `class_code`.
+- `research/datasets/processed/examples_manifest.json` — список `eos_id` / `class_code` для debug-прогона.
 
 Поисковый запрос строится из `attr_name`; при наличии `variant_execution_id` в manifest (берётся из записи с наибольшим `file_priority`) добавляется суффикс ` | код: <variant>`.
 

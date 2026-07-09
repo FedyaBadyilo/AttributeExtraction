@@ -37,14 +37,16 @@
 
 ## Выходные данные
 
-`output/{class_code}_attribute_groups.json` — файл на каждый класс:
+`output/attribute_groups.json` — один файл, ключ верхнего уровня — `class_code`:
 
 ```json
 {
-  "groups": [
-    {"attr_ids": ["attr1620", "attr1621"]},
-    {"attr_ids": ["attr1622"]}
-  ]
+  "18010107": {
+    "groups": [
+      {"attr_ids": ["attr1620", "attr1621"]},
+      {"attr_ids": ["attr1622"]}
+    ]
+  }
 }
 ```
 
