@@ -20,9 +20,11 @@ OCR и структурная разметка PDF-документов с ис�
 ## Входные данные
 
 - `research/datasets/processed/examples_manifest.json` — список документов: поля `eos_id`, `pdf_filename`.
-- `data.local/input_data_raw/18010107/<pdf_filename>` — исходные PDF-файлы (gitignored, хранятся локально).
+- `data.local/input_data_raw/<pdf_filename>` — исходные PDF-файлы (gitignored, хранятся локально).
 
 Константа пути к директории с PDF: `research.datasets.access.RAW_PDF_DIR`.
+
+**Системные зависимости:** `poppler-utils` (`pdfinfo` в PATH) и `openjdk-17-jre-headless` (`java` в PATH). См. корневой `README.md`.
 
 ## Выходные данные
 
