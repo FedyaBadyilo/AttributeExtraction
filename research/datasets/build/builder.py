@@ -46,6 +46,12 @@ def build_dataset(manifest_path: Path, output_dir: Path) -> None:
             ground_truth.normalize_ground_truth_row(row, attr_type=attr_type)
         )
 
+    ground_truth.assert_extraction_slots_have_ground_truth(
+        gid_to_class=gid_to_class,
+        class_attribute_sets=class_attribute_sets,
+        ground_truth_rows=ground_truth_rows,
+    )
+
     examples_enriched = [
         {**ex, "class_code": mtr_by_gid[ex["gid"]]["class_code"]}
         for ex in examples

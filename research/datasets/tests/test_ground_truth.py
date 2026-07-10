@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import pytest
+
 from research.datasets.build.ground_truth import (
+    assert_extraction_slots_have_ground_truth,
     is_empty_ground_truth_value,
     normalize_ground_truth_row,
     parse_nci_range_value,
@@ -55,3 +58,43 @@ def test_normalize_ground_truth_row_keeps_non_range_value() -> None:
     row = {"gid": 1, "attr_id": "a1", "attr_name": "Attr", "value": "0,12‡0,12"}
 
     assert normalize_ground_truth_row(row, attr_type="Строка") == row
+
+
+def test_assert_extraction_slots_have_ground_truth_ok() -> None:
+    assert_extraction_slots_have_ground_truth(
+        gid_to_class={1: "180198"},
+        class_attribute_sets={
+            "180198": [
+                {
+                    "attr_id": "attr1620",
+                    "attr_name": "Диаметр номинальный DN",
+                    "for_extraction": True,
+                },
+                {
+                    "attr_id": "attr9999",
+                    "attr_name": "Excluded",
+                    "for_extraction": False,
+                },
+            ]
+        },
+        ground_truth_rows=[
+            {"gid": 1, "attr_id": "attr1620", "attr_name": "DN", "value": None},
+        ],
+    )
+
+
+def test_assert_extraction_slots_have_ground_truth_missing() -> None:
+    with pytest.raises(ValueError, match="Missing ground truth for 1 for_extraction"):
+        assert_extraction_slots_have_ground_truth(
+            gid_to_class={760506: "180198"},
+            class_attribute_sets={
+                "180198": [
+                    {
+                        "attr_id": "attr1620",
+                        "attr_name": "Диаметр номинальный DN",
+                        "for_extraction": True,
+                    }
+                ]
+            },
+            ground_truth_rows=[],
+        )

@@ -77,6 +77,8 @@ Raw customer files must not be committed. Keep them outside Git or in a gitignor
 | `attr_name` | `nci.mtr_attr_vals.src_attr_name` |
 | `value` | `nci.mtr_attr_vals.attr_val` |
 
+Build fail-fast: для каждого `(gid, attr_id)` с `for_extraction=true` должна быть строка в GT (пустое значение — `null`, не отсутствие строки). Иначе артефакты не пишутся.
+
 ### Модули `build/`
 
 | Файл | Назначение |

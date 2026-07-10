@@ -70,3 +70,36 @@ def normalize_ground_truth_row(
             )
 
     return normalized
+
+
+def assert_extraction_slots_have_ground_truth(
+    *,
+    gid_to_class: dict[int, str],
+    class_attribute_sets: dict[str, list[dict[str, Any]]],
+    ground_truth_rows: list[dict[str, Any]],
+) -> None:
+    """Fail if any for_extraction slot lacks a GT row.
+
+    Empty values must be present as rows with ``value=null``, not omitted.
+    """
+    present = {(int(row["gid"]), str(row["attr_id"])) for row in ground_truth_rows}
+    missing: list[str] = []
+    for gid, class_code in sorted(gid_to_class.items()):
+        attrs = class_attribute_sets[class_code]
+        for attr in attrs:
+            if not attr["for_extraction"]:
+                continue
+            attr_id = str(attr["attr_id"])
+            if (gid, attr_id) in present:
+                continue
+            missing.append(
+                f"gid={gid}, attr_id={attr_id}, attr_name={attr['attr_name']!r}, "
+                f"class_code={class_code!r}"
+            )
+    if missing:
+        preview = "\n".join(f"  - {item}" for item in missing[:20])
+        more = "" if len(missing) <= 20 else f"\n  ... and {len(missing) - 20} more"
+        raise ValueError(
+            f"Missing ground truth for {len(missing)} for_extraction slot(s):\n"
+            f"{preview}{more}"
+        )
