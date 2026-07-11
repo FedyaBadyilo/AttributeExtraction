@@ -1,8 +1,9 @@
 # Datasets
 
-- `build/` — scripts that turn raw customer inputs into dev-friendly artifacts
-- `processed/` — small versioned JSON artifacts safe to commit
-- `access.py` — loading helpers for processed artifacts (when implemented)
+- `build/` — nci/PostgreSQL dataset build
+- `build_ukidim/` — Excel/RECPart (ukidim) dataset build; independent of `build/`
+- `processed/` — versioned JSON artifacts (`processed/` for nci, `processed/ukidim/` for ukidim)
+- `access.py` — loading helpers for the nci processed artifacts
 
 Raw customer files must not be committed. Keep them outside Git or in a gitignored location.
 
@@ -101,3 +102,77 @@ python -m research.datasets.build \
 ```
 
 Опционально: `--output-dir research/datasets/processed` (значение по умолчанию).
+
+## Dataset build ukidim (`research/datasets/build_ukidim`)
+
+Отдельный контур для набора ukidim (классы `bak`, `heat_exchanger`, `strainer`): Excel-реестр + RECPart-выгрузки + `attributes_set.xlsx` + DMF. **Без** PostgreSQL `nci` и **без** импортов из `research/datasets/build`.
+
+### Входные данные
+
+#### Layout `data.local/input_data_ukidim/`
+
+```text
+input_data_ukidim/
+  pdf/                                 # плоские PDF
+  meta/<class_code>/
+    attributes_set.xlsx                # справочник атрибутов класса
+    ground_truth.xls                   # выгрузка RECPart
+  Единицы измерения из DMF.xlsb
+```
+
+#### `ukidim_pdf_files_manifest.xlsx` (`--manifest-path`)
+
+`data.local/input_data_handmade/ukidim_pdf_files_manifest.xlsx`
+
+| Колонка | Описание |
+|---|---|
+| `Идентификатор ЕОС НСИ` | Синтетический `gid` = SHA-256(`RECPart`) → uint53 (чтобы Excel не портил int) |
+| `Имя файла с расширением` | basename PDF в `input_data_ukidim/pdf/` |
+| `Номер для обработки` | `file_priority` (0 = основной ТЗ, далее дополнения) |
+| `Идентификатор варианта исполнения` | вариант исполнения; `null` допустим |
+| `Код класса` | `class_code` (`bak` / `heat_exchanger` / `strainer`) |
+| `RECPart` | ключ join с GT-выгрузкой; в `examples_manifest` не пишется |
+
+В реестр попадают только документы с непустым RECPart. `gid` при чтении пересчитывается из `RECPart` и сверяется с колонкой идентификатора.
+
+### Выходные данные
+
+Каталог `research/datasets/processed/ukidim/` (или `--output-dir`).
+
+Те же три файла, что у nci-build, со той же семантикой полей:
+
+- `examples_manifest.json` — `eos_id` (= synthetic gid), `pdf_filename`, `file_priority`, `variant_execution_id`, `class_code`
+- `class_attribute_sets.json` — ключ `class_code`; `attr_id` = Excel `code`; `attr_type` ∈ {`string`,`number`,`enum`,`bool`}; `units` из DMF по `code_unit`; `allowed_values` из колонки `enum_list`; `for_extraction` / `exclusion_reason` из `build_ukidim/rules.py`
+- `ground_truth.jsonl` — `gid`, `attr_id`, `attr_name`, `value`, плюс `unit` (`null`, если единиц нет). Значения нормализуются (null-like, `0`→null, `|`→«или», bool/number)
+
+`measure_units_by_group` в processed не пишется — только in-memory при сборке `units`.
+
+### Модули `build_ukidim/`
+
+| Файл | Назначение |
+|---|---|
+| `__main__.py` | CLI |
+| `manifest.py` | чтение handmade-реестра + проверка PDF |
+| `ids.py` | `recpart_to_gid` |
+| `measure_units.py` | DMF → группы единиц |
+| `attributes.py` | `attributes_set.xlsx` → class attribute set |
+| `rules.py` | `for_extraction` / exclusions |
+| `ground_truth.py` | RECPart `.xls` → GT rows + нормализация |
+| `validate.py` | проверки meta/layout |
+| `builder.py` | оркестрация |
+| `io.py` | запись артефактов |
+
+### Запуск
+
+```bash
+python -m research.datasets.build_ukidim
+```
+
+Опционально:
+
+```bash
+python -m research.datasets.build_ukidim \
+  --manifest-path data.local/input_data_handmade/ukidim_pdf_files_manifest.xlsx \
+  --ukidim-root data.local/input_data_ukidim \
+  --output-dir research/datasets/processed/ukidim
+```

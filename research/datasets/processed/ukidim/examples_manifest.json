@@ -1,0 +1,268 @@
+[
+  {
+    "eos_id": 3851935543373687,
+    "pdf_filename": "ВРНЦ.307136.003 ТЗ ED.B.A043.S.0UKA00KBB___.025.MB.0001.R.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "bak"
+  },
+  {
+    "eos_id": 2342850558077592,
+    "pdf_filename": "ПТ.0051 ТЗ KUR.1669.20UKC.LCM.KM.EC0001.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "bak"
+  },
+  {
+    "eos_id": 6817722267976479,
+    "pdf_filename": "ПА.0117ТЗ.pdf",
+    "file_priority": 0,
+    "variant_execution_id": "30KPF40BB001",
+    "class_code": "bak"
+  },
+  {
+    "eos_id": 6817722267976479,
+    "pdf_filename": "Дополнение №1 к ПА.0117ТЗ.pdf",
+    "file_priority": 1,
+    "variant_execution_id": "30KPF40BB001",
+    "class_code": "bak"
+  },
+  {
+    "eos_id": 8860323106338646,
+    "pdf_filename": "ПТ.0049 ТЗ KUR.D86.20UKC.000.ТМ.ЕС0003.pdf",
+    "file_priority": 0,
+    "variant_execution_id": "20LFG10BB001",
+    "class_code": "bak"
+  },
+  {
+    "eos_id": 4924530583329343,
+    "pdf_filename": "CLTG-AKU-LFN-4 ТЗ AKU.2034.10UMX.LFN.OP.EC0006.pdf",
+    "file_priority": 0,
+    "variant_execution_id": "10LFN20BB001",
+    "class_code": "bak"
+  },
+  {
+    "eos_id": 5610607063578192,
+    "pdf_filename": "7459.2265.000.00.000ТЗ AKU.1178.00UKU.FKC.TM.EC0001pdf.pdf",
+    "file_priority": 0,
+    "variant_execution_id": "00FKC10BB002",
+    "class_code": "bak"
+  },
+  {
+    "eos_id": 5610607063578192,
+    "pdf_filename": "Дополнение №1 к 7459.2265.000.00.000ТЗ AKU.1178.00UKU.FKC.TM.EC0001pdf.pdf",
+    "file_priority": 1,
+    "variant_execution_id": "00FKC10BB002",
+    "class_code": "bak"
+  },
+  {
+    "eos_id": 8621714560383029,
+    "pdf_filename": "AKU.2046.0.UKC.LCM.TM.EC0001 ТЗ.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "bak"
+  },
+  {
+    "eos_id": 7776572992330709,
+    "pdf_filename": "ТЗ-ФС-БССВ-2020.pdf.pdf",
+    "file_priority": 0,
+    "variant_execution_id": "00GNR10BB002",
+    "class_code": "bak"
+  },
+  {
+    "eos_id": 7776572992330709,
+    "pdf_filename": "Дополнение №1_ТЗ-ФС-БССВ-2020.pdf",
+    "file_priority": 1,
+    "variant_execution_id": "00GNR10BB002",
+    "class_code": "bak"
+  },
+  {
+    "eos_id": 3140097462564113,
+    "pdf_filename": "AKU.2046.0.UKC.KBD.TM.EC0002 ТЗ.pdf",
+    "file_priority": 0,
+    "variant_execution_id": "30(40)KBD10BB001",
+    "class_code": "bak"
+  },
+  {
+    "eos_id": 3140097462564113,
+    "pdf_filename": "Дополнение №1 к AKU.2046.0.UKC.KBD.TM.EC0002 ТЗ.pdf",
+    "file_priority": 1,
+    "variant_execution_id": "30(40)KBD10BB001",
+    "class_code": "bak"
+  },
+  {
+    "eos_id": 3140097462564113,
+    "pdf_filename": "Дополнение №2 к AKU.2046.0.UKC.KBD.TM.EC0002 ТЗ.pdf",
+    "file_priority": 2,
+    "variant_execution_id": "30(40)KBD10BB001",
+    "class_code": "bak"
+  },
+  {
+    "eos_id": 3140097462564113,
+    "pdf_filename": "Дополнение №3 к AKU.2046.0.UKC.KBD.TM.EC0002 ТЗ.pdf",
+    "file_priority": 3,
+    "variant_execution_id": "30(40)KBD10BB001",
+    "class_code": "bak"
+  },
+  {
+    "eos_id": 6489310624055076,
+    "pdf_filename": "ТЗ AKU.2046.0.UKC.QCA.TM.EC0001.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "bak"
+  },
+  {
+    "eos_id": 2370076919022147,
+    "pdf_filename": "ХСК 353.00.000 ТЗ_AKU.1321.UKC.KUE.WP.EC0001.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "heat_exchanger"
+  },
+  {
+    "eos_id": 7977028788780489,
+    "pdf_filename": "АМПФ 051.00.00.000 ТЗ ED.B.R412.UJA08.KBA40AC001.TM.EC0001.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "heat_exchanger"
+  },
+  {
+    "eos_id": 2081316263250532,
+    "pdf_filename": "ПА916.00.00.000ТЗ ED.D.A025._.0UKA________.021.MB.0001.R.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "heat_exchanger"
+  },
+  {
+    "eos_id": 2081316263250532,
+    "pdf_filename": "Дополнение №ПА519Д-23 к ПА916.00.00.000ТЗ.pdf",
+    "file_priority": 1,
+    "variant_execution_id": null,
+    "class_code": "heat_exchanger"
+  },
+  {
+    "eos_id": 5690422939780350,
+    "pdf_filename": "7459.2435.000.00.000 ТЗ KUR.1178.10UKC.LCM.TM.EC0001.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "heat_exchanger"
+  },
+  {
+    "eos_id": 7239300204600454,
+    "pdf_filename": "АН12.065145.003 ТЗ.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "heat_exchanger"
+  },
+  {
+    "eos_id": 7239300204600454,
+    "pdf_filename": "Дополнение 001 к АН12.065145.003 ТЗ.pdf",
+    "file_priority": 1,
+    "variant_execution_id": null,
+    "class_code": "heat_exchanger"
+  },
+  {
+    "eos_id": 4023163571294716,
+    "pdf_filename": "ЧТЗ 0330376_73-204-2020 KUR.0235.00UKS.KPG.RW.EC0026.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "heat_exchanger"
+  },
+  {
+    "eos_id": 2118723895018155,
+    "pdf_filename": "ПА832.00.00.000ТЗ AKU.0306.00UJA.KUA.TM.EC0001.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "heat_exchanger"
+  },
+  {
+    "eos_id": 6784612698516316,
+    "pdf_filename": "АМПФ 050.00.00.000 ТЗ ED.B.R412.UJA08.KBA10AC001.TM.EC0001 (1).pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "heat_exchanger"
+  },
+  {
+    "eos_id": 669920276540688,
+    "pdf_filename": "ВЕКШ.387631.001-01 ТЗ.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "strainer"
+  },
+  {
+    "eos_id": 4381412431097698,
+    "pdf_filename": "ПОЛЯР.АП.В-046.00.00.000 ТЗ.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "strainer"
+  },
+  {
+    "eos_id": 1621177254199352,
+    "pdf_filename": "ГЛДР.061152.001 ТЗ.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "strainer"
+  },
+  {
+    "eos_id": 1621177254199352,
+    "pdf_filename": "Дополнение №1 к ГЛДР.061152.001 ТЗ AKU.1534.10UMA.PCB.TM.EC0001.pdf",
+    "file_priority": 1,
+    "variant_execution_id": null,
+    "class_code": "strainer"
+  },
+  {
+    "eos_id": 3156750714748223,
+    "pdf_filename": "УТРД.318.00.000 ТЗ LN2O.D.H03._.0UKA__.KPF__.054.MB.0002.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "strainer"
+  },
+  {
+    "eos_id": 6573688759404399,
+    "pdf_filename": "ПА.0092 ТЗ ED.S.D86._.____________.000.MB.0001.R.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "strainer"
+  },
+  {
+    "eos_id": 6987721647756314,
+    "pdf_filename": "ХСК 288.00.000 ТЗ KUR.1321.UNA.NDA50.WP.EC0001.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "strainer"
+  },
+  {
+    "eos_id": 6987721647756314,
+    "pdf_filename": "Дополнение №1 к ХСК 288.00.000 ТЗ KUR.1321.UNA.NDA50.WP.EC0001.pdf",
+    "file_priority": 1,
+    "variant_execution_id": null,
+    "class_code": "strainer"
+  },
+  {
+    "eos_id": 2379908633409431,
+    "pdf_filename": "7459.2240.000.00.000 ТЗ.pdf",
+    "file_priority": 0,
+    "variant_execution_id": "АФ1.201.400",
+    "class_code": "strainer"
+  },
+  {
+    "eos_id": 6874263964145998,
+    "pdf_filename": "ED.D.A000._.0UKA________.054.MB.0001.R_ВКТ 046.00.00.000 ТЗ.pdf",
+    "file_priority": 0,
+    "variant_execution_id": "ВКТ 046.02.00.000",
+    "class_code": "strainer"
+  },
+  {
+    "eos_id": 8732217679141767,
+    "pdf_filename": "МТЭК.632100.343 ТЗ AKU.0293.10UQR.QKA.HV.ЕС0003.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "strainer"
+  },
+  {
+    "eos_id": 537822263853623,
+    "pdf_filename": "ВКТ 036.00.00.000 ТЗ ED.D.A000._.0UKА__KPF___.025.MB.0001.R.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "strainer"
+  }
+]
