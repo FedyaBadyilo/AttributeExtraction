@@ -18,11 +18,11 @@ __pycache__/
 .cursor/*
 !.cursor/rules/
 !.cursor/rules/**
-!.cursor/skills
+!.cursor/skills/
+!.cursor/skills/**
 .cursorignore
 .codex/*
-!.codex/skills/
-!.codex/skills/**
+!.codex/skills
 .claude/
 .idea/
 *.swp
