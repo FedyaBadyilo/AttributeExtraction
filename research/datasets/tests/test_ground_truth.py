@@ -5,6 +5,7 @@ import pytest
 from research.datasets.build.ground_truth import (
     assert_extraction_slots_have_ground_truth,
     is_empty_ground_truth_value,
+    materialize_missing_extraction_slots,
     normalize_ground_truth_row,
     parse_nci_range_value,
 )
@@ -116,3 +117,64 @@ def test_assert_extraction_slots_have_ground_truth_missing() -> None:
             },
             ground_truth_rows=[],
         )
+
+
+def test_materialize_missing_extraction_slots() -> None:
+    rows = materialize_missing_extraction_slots(
+        gid_to_class={1: "180198"},
+        class_attribute_sets={
+            "180198": [
+                {
+                    "attr_id": "attr1620",
+                    "attr_name": "Диаметр номинальный DN",
+                    "for_extraction": True,
+                },
+                {
+                    "attr_id": "attr8449",
+                    "attr_name": "Назначение",
+                    "for_extraction": True,
+                },
+                {
+                    "attr_id": "attr9999",
+                    "attr_name": "Excluded",
+                    "for_extraction": False,
+                },
+            ]
+        },
+        ground_truth_rows=[
+            {"gid": 1, "attr_id": "attr1620", "attr_name": "DN", "value": "100"},
+        ],
+    )
+
+    assert rows == [
+        {"gid": 1, "attr_id": "attr1620", "attr_name": "DN", "value": "100"},
+        {
+            "gid": 1,
+            "attr_id": "attr8449",
+            "attr_name": "Назначение",
+            "value": None,
+        },
+    ]
+    assert_extraction_slots_have_ground_truth(
+        gid_to_class={1: "180198"},
+        class_attribute_sets={
+            "180198": [
+                {
+                    "attr_id": "attr1620",
+                    "attr_name": "Диаметр номинальный DN",
+                    "for_extraction": True,
+                },
+                {
+                    "attr_id": "attr8449",
+                    "attr_name": "Назначение",
+                    "for_extraction": True,
+                },
+                {
+                    "attr_id": "attr9999",
+                    "attr_name": "Excluded",
+                    "for_extraction": False,
+                },
+            ]
+        },
+        ground_truth_rows=rows,
+    )

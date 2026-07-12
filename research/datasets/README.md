@@ -78,7 +78,7 @@ Raw customer files must not be committed. Keep them outside Git or in a gitignor
 | `attr_name` | `nci.mtr_attr_vals.src_attr_name` |
 | `value` | `nci.mtr_attr_vals.attr_val` |
 
-Build fail-fast: для каждого `(gid, attr_id)` с `for_extraction=true` должна быть строка в GT (пустое значение — `null`, не отсутствие строки). Иначе артефакты не пишутся.
+Build: для каждого `(gid, attr_id)` с `for_extraction=true` в артефакте должна быть строка GT. Пустые значения из NCI нормализуются в `null`. Если NCI вообще не отдал слот — build материализует `value=null` (отсутствие строки в выгрузке ≈ явный placeholder), чтобы не отбрасывать иначе нормально заполненные карточки.
 
 ### Модули `build/`
 

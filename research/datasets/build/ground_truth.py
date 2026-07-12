@@ -79,6 +79,39 @@ def normalize_ground_truth_row(
     return normalized
 
 
+def materialize_missing_extraction_slots(
+    *,
+    gid_to_class: dict[int, str],
+    class_attribute_sets: dict[str, list[dict[str, Any]]],
+    ground_truth_rows: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Append ``value=null`` rows for for_extraction slots absent from NCI.
+
+    NCI often omits unused class-template attributes entirely. For eval that is
+    equivalent to an explicit empty placeholder (``-`` → null), so we materialize
+    missing slots instead of dropping otherwise well-filled cards.
+    """
+    present = {(int(row["gid"]), str(row["attr_id"])) for row in ground_truth_rows}
+    materialized = list(ground_truth_rows)
+    for gid, class_code in sorted(gid_to_class.items()):
+        for attr in class_attribute_sets[class_code]:
+            if not attr["for_extraction"]:
+                continue
+            attr_id = str(attr["attr_id"])
+            if (gid, attr_id) in present:
+                continue
+            materialized.append(
+                {
+                    "gid": gid,
+                    "attr_id": attr_id,
+                    "attr_name": attr["attr_name"],
+                    "value": None,
+                }
+            )
+            present.add((gid, attr_id))
+    return materialized
+
+
 def assert_extraction_slots_have_ground_truth(
     *,
     gid_to_class: dict[int, str],
@@ -88,6 +121,7 @@ def assert_extraction_slots_have_ground_truth(
     """Fail if any for_extraction slot lacks a GT row.
 
     Empty values must be present as rows with ``value=null``, not omitted.
+    Call :func:`materialize_missing_extraction_slots` first when NCI omits slots.
     """
     present = {(int(row["gid"]), str(row["attr_id"])) for row in ground_truth_rows}
     missing: list[str] = []
