@@ -27,9 +27,12 @@ def parse_nci_number(text: str) -> float:
 
 def parse_nci_range_value(value: str) -> list[float]:
     parts = value.split(_RANGE_SEPARATOR)
-    if len(parts) != 2:
-        raise ValueError(f"Invalid NCI range value: {value!r}")
-    return [parse_nci_number(parts[0]), parse_nci_number(parts[1])]
+    if len(parts) == 1:
+        scalar = parse_nci_number(parts[0])
+        return [scalar, scalar]
+    if len(parts) == 2:
+        return [parse_nci_number(parts[0]), parse_nci_number(parts[1])]
+    raise ValueError(f"Invalid NCI range value: {value!r}")
 
 
 def is_empty_ground_truth_value(value: object) -> bool:
@@ -55,12 +58,16 @@ def normalize_ground_truth_row(
 
     if attr_type == _RANGE_ATTR_TYPE:
         if isinstance(value, list):
-            if len(value) != 2:
+            if len(value) == 1:
+                scalar = float(value[0])
+                normalized["value"] = [scalar, scalar]
+            elif len(value) == 2:
+                normalized["value"] = [float(value[0]), float(value[1])]
+            else:
                 raise ValueError(
                     f"Invalid preprocessed range for gid={row.get('gid')}, "
                     f"attr_id={row.get('attr_id')}: {value!r}"
                 )
-            normalized["value"] = [float(value[0]), float(value[1])]
         elif isinstance(value, str):
             normalized["value"] = parse_nci_range_value(value)
         else:

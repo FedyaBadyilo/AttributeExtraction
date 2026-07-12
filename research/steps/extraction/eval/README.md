@@ -37,7 +37,7 @@ Confidence хранится отдельно:
 Поддерживаются deterministic comparators:
 
 - number exact;
-- range exact: GT строка вида `0‡300` сравнивается с prediction `[0, 300]`;
+- range exact: GT из `ground_truth.jsonl` хранится как `[min, max]`; скалярные NCI-значения вроде `400` нормализуются на dataset build в `[400, 400]`, строки вида `0‡300` — в `[0, 300]`;
 - enum exact;
 - enum-list set match без учета порядка;
 - string fast paths: casefold exact и edit-distance tolerance.

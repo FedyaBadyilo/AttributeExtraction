@@ -36,6 +36,8 @@ def test_parse_nci_range_value() -> None:
     assert parse_nci_range_value("0,12‡0,12") == [0.12, 0.12]
     assert parse_nci_range_value("00‡300") == [0.0, 300.0]
     assert parse_nci_range_value("0‡70") == [0.0, 70.0]
+    assert parse_nci_range_value("400") == [400.0, 400.0]
+    assert parse_nci_range_value("0,7") == [0.7, 0.7]
 
 
 def test_normalize_ground_truth_row_parses_range() -> None:
@@ -51,6 +53,22 @@ def test_normalize_ground_truth_row_parses_range() -> None:
         "attr_id": "attr6526",
         "attr_name": "Мощность привода",
         "value": [0.12, 0.12],
+    }
+
+
+def test_normalize_ground_truth_row_parses_scalar_range() -> None:
+    row = {
+        "gid": 1318719,
+        "attr_id": "attr1805",
+        "attr_name": "Ширина",
+        "value": "400",
+    }
+
+    assert normalize_ground_truth_row(row, attr_type="Диапазон") == {
+        "gid": 1318719,
+        "attr_id": "attr1805",
+        "attr_name": "Ширина",
+        "value": [400.0, 400.0],
     }
 
 
