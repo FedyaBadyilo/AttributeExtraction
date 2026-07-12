@@ -27,6 +27,41 @@
 
 ## 3. Runs and metrics
 
+### Пайплайн (extraction)
+
+Полный end-to-end прогон на УКДИМ завершён: 28 `eos_id`, 38 PDF, `6010` eval-слотов. Артефакты extraction: `research/steps/extraction/output/{eos_id}_extraction.json` (прогон 2026-07-12, commit `a6c6bc2`).
+
+Конфигурация пайплайна — как в [E001](E001-baseline.md) (`Qwen3.6-35B-A3B-FP8` на grouping/rerank/extraction, без изменений моделей).
+
+### Eval
+
+Официальный eval с LLM string judge **не завершён**: run `ukidim-baseline` в MLflow (`e9d9681eb4bf44578f6c50a0204e0ed9`, status `FAILED`) — `APIConnectionError` при обращении к `llm-sandbox-04.dev.dmz.cifrum.local` (175 string-judge cases).
+
+Команда для повторного запуска (при доступе к корпоративной сети / VPN):
+
+```bash
+python -m research.steps.extraction.eval.run \
+  --source research/steps/extraction/output \
+  --name ukidim-baseline
+```
+
+### Предварительные метрики (без LLM string judge)
+
+> Только deterministic matching; **не сопоставимы 1:1 с E001**, где judge включён. Для ориентира до финального прогона.
+
+| Метрика | Значение |
+| ------- | -------- |
+| `accuracy` | 68.70% |
+| `count` | 6010 |
+| `errors` | 7 |
+| NPV (`TN / (TN + FN)`) | 76.71% |
+| `fp1_rate` | 10.37% |
+| `fp2_rate` | 7.02% |
+| `fn_rate` | 13.91% |
+| `tp_rate` | 22.88% |
+| `hc_rate` | 40.30% |
+| `hc_accuracy` | 74.61% |
+
 ## 4. Interpretation
 
 ## 5. Error analysis
