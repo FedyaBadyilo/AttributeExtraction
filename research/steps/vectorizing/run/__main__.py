@@ -33,11 +33,6 @@ def main() -> None:
         by_eos_id[sf.eos_id].append(sf)
 
     manifest_stems = {Path(sf.pdf_filename).stem for sf in source_files}
-    if chunking_dir.is_dir():
-        for path in chunking_dir.glob("*.json"):
-            if path.stem not in manifest_stems:
-                raise ValueError(f"Chunk artifact not in manifest: {path.name}")
-
     eos_ids = sorted(by_eos_id)
     total_eos = len(eos_ids)
     for i, eos_id in enumerate(eos_ids, start=1):
