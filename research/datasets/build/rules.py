@@ -12,6 +12,19 @@ EXCLUSIONS: dict[str, str] = {
     "attr10533": (
         "pilot_policy: no ground truth in current PDF set (Категория сварного соединения)"
     ),
+    # Always missing among required gids in handmade PDF set (build GT check).
+    "attr336": "pilot_scope: no ground truth in current PDF set (Сезонность)",
+    "attr11223": "pilot_scope: no ground truth in current PDF set (Категория трубопровода)",
+    "attr7763": "pilot_scope: no ground truth in current PDF set (Рабочая среда)",
+    "attr1762": "pilot_scope: no ground truth in current PDF set (Внутренний диаметр)",
+    "attr2789": "pilot_scope: no ground truth in current PDF set (Пределы измерения по шкале)",
+    "attr11295": "pilot_scope: no ground truth in current PDF set (Полнота обуви)",
+    "attr1486": "pilot_scope: no ground truth in current PDF set (Диаметр трубопровода)",
+    "attr11835": "pilot_scope: no ground truth in current PDF set (Размер фаски)",
+    "attr11836": "pilot_scope: no ground truth in current PDF set (Угол фаски)",
+    "attr11837": "pilot_scope: no ground truth in current PDF set (Радиус закругления вершины)",
+    "attr11917": "pilot_scope: no ground truth in current PDF set (Диаметр обнижения)",
+    "attr11918": "pilot_scope: no ground truth in current PDF set (Длина обнижения)",
 }
 
 
