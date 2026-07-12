@@ -4,7 +4,7 @@ import logging
 
 import httpx
 
-from infra.config import get_config_and_env
+from infra.config import env_bool, get_config_and_env
 
 logger = logging.getLogger(__name__)
 
@@ -54,9 +54,9 @@ def get_langfuse_handler():
     """Create a Langfuse callback handler for LLM tracing."""
     config = get_config_and_env()
     return create_langfuse_handler(
-        enabled=bool(config.get("LANGFUSE_ENABLE", False)),
+        enabled=env_bool(config.get("LANGFUSE_ENABLE"), default=False),
         url=config.get("LANGFUSE_BASE_URL"),
         public=config.get("LANGFUSE_PUBLIC_KEY"),
         secret=config.get("LANGFUSE_SECRET_KEY"),
-        debug=config.get("LANGFUSE_DEBUG", False),
+        debug=env_bool(config.get("LANGFUSE_DEBUG"), default=False),
     )
