@@ -12,7 +12,7 @@ This skill owns only:
 - `## 1. Approach`
 - `## 2. Expected effect / hypothesis`
 
-Follow [experiment-journal.mdc](../../rules/experiment-journal.mdc) for the journal structure and invariants.
+Follow [experiment-journal.mdc](../../../.cursor/rules/experiment-journal.mdc) for the journal structure and invariants.
 
 ## Output
 

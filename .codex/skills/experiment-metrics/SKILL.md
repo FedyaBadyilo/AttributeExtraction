@@ -13,7 +13,7 @@ This skill owns only:
 - `## 3. Runs and metrics`
 - `## 4. Interpretation`
 
-Follow [experiment-journal.mdc](../../rules/experiment-journal.mdc) for journal structure and invariants.
+Follow [experiment-journal.mdc](../../../.cursor/rules/experiment-journal.mdc) for journal structure and invariants.
 
 This skill has two phases:
 

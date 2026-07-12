@@ -13,7 +13,7 @@ This skill owns only:
 - `## 6. Conclusion`
 - `## 7. Decision`
 
-Follow [experiment-journal.mdc](../../rules/experiment-journal.mdc) for journal structure and invariants.
+Follow [experiment-journal.mdc](../../../.cursor/rules/experiment-journal.mdc) for journal structure and invariants.
 
 ## Procedure
 

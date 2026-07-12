@@ -12,7 +12,7 @@ This skill owns only:
 
 - `## 5. Error analysis`
 
-Follow [experiment-journal.mdc](../../rules/experiment-journal.mdc) for journal structure and invariants.
+Follow [experiment-journal.mdc](../../../.cursor/rules/experiment-journal.mdc) for journal structure and invariants.
 
 ## Source resolution
 
