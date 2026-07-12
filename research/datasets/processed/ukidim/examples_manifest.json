@@ -115,7 +115,7 @@
     "eos_id": 2370076919022147,
     "pdf_filename": "ХСК 353.00.000 ТЗ_AKU.1321.UKC.KUE.WP.EC0001.pdf",
     "file_priority": 0,
-    "variant_execution_id": null,
+    "variant_execution_id": "30(40)KUE58AC001",
     "class_code": "heat_exchanger"
   },
   {
@@ -213,7 +213,7 @@
     "eos_id": 3156750714748223,
     "pdf_filename": "УТРД.318.00.000 ТЗ LN2O.D.H03._.0UKA__.KPF__.054.MB.0002.pdf",
     "file_priority": 0,
-    "variant_execution_id": null,
+    "variant_execution_id": "30(40)KPF61AT001",
     "class_code": "strainer"
   },
   {
