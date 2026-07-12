@@ -1,19 +1,5 @@
 [
   {
-    "eos_id": 760506,
-    "pdf_filename": "760506_Katalog_Belimo.pdf",
-    "file_priority": 0,
-    "variant_execution_id": null,
-    "class_code": "180198"
-  },
-  {
-    "eos_id": 2196228,
-    "pdf_filename": "2196228_Фрезы EMT-0309,HMT-0309,EMF-8037,ERM-8037 INNOTECH.pdf",
-    "file_priority": 0,
-    "variant_execution_id": null,
-    "class_code": "090106070202"
-  },
-  {
     "eos_id": 2198682,
     "pdf_filename": "2198682_ТЗ_Спецобувь_Восточный_2022_зар.pdf",
     "file_priority": 0,
@@ -21,9 +7,128 @@
     "class_code": "05020102"
   },
   {
+    "eos_id": 2201792,
+    "pdf_filename": "2201792_ТЗ ОПЗ.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "05020204"
+  },
+  {
+    "eos_id": 2201792,
+    "pdf_filename": "2201792_Спецификация ОПЗ.pdf",
+    "file_priority": 1,
+    "variant_execution_id": null,
+    "class_code": "05020204"
+  },
+  {
+    "eos_id": 2202460,
+    "pdf_filename": "2202460_Документ - основание.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "18010107"
+  },
+  {
+    "eos_id": 2203009,
+    "pdf_filename": "2203009_СК 22009-015 ПС.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "18010107"
+  },
+  {
+    "eos_id": 2203020,
+    "pdf_filename": "2203020_Паспорт на 14с17п30-1 DN 50 PN 1,0 МПа.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "18010107"
+  },
+  {
+    "eos_id": 2205971,
+    "pdf_filename": "2205971_ТУ_3742_004_49149890_2008[1].pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "18010107"
+  },
+  {
+    "eos_id": 2205987,
+    "pdf_filename": "2205987_ТУ 3742-011-62603588-2010.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "18010107"
+  },
+  {
+    "eos_id": 2206425,
+    "pdf_filename": "2206425_ТЗ №179-КЛН-0202-10_1Северный одежда 2022.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "05020204"
+  },
+  {
+    "eos_id": 2208215,
+    "pdf_filename": "2208215_ТУ 3742-012-62603588-2010.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "18010107"
+  },
+  {
+    "eos_id": 2209946,
+    "pdf_filename": "2209946_ТУ 3742-003-35740880-2008.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "18010107"
+  },
+  {
     "eos_id": 2211836,
     "pdf_filename": "2211836_ТУ_3742-003-57180370-2005_с_изм.34__изв._459-21_.pdf",
     "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "18010107"
+  },
+  {
+    "eos_id": 2211970,
+    "pdf_filename": "2211970_127 ТЗ трубы и фитинги 2-3 класс для систем вентиляции_compressed.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "18020501"
+  },
+  {
+    "eos_id": 2214745,
+    "pdf_filename": "2214745_128 ТЗ трубы и фитинги 4 класс для систем вентиляции.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "18020501"
+  },
+  {
+    "eos_id": 2215558,
+    "pdf_filename": "2215558_ТУ 26-07-614М-2006 кор. по изв 248-16.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "18010107"
+  },
+  {
+    "eos_id": 2216393,
+    "pdf_filename": "2216393_ТУ 3742-038-71430388-2011.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "18010107"
+  },
+  {
+    "eos_id": 2217888,
+    "pdf_filename": "2217888_ТУ 28 14 13 004 57849850 2019.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "18010107"
+  },
+  {
+    "eos_id": 2220650,
+    "pdf_filename": "2220650_Прил ТЗ 020222-т-КПТРО.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "18010107"
+  },
+  {
+    "eos_id": 2220650,
+    "pdf_filename": "2220650_КСА ТУ 3742-012-62603588-2010 Лист 1.pdf",
+    "file_priority": 1,
     "variant_execution_id": null,
     "class_code": "18010107"
   },
@@ -35,6 +140,13 @@
     "class_code": "18010107"
   },
   {
+    "eos_id": 2220938,
+    "pdf_filename": "2220938_3742-024-49149890-2008(1).pdf",
+    "file_priority": 1,
+    "variant_execution_id": null,
+    "class_code": "18010107"
+  },
+  {
     "eos_id": 2224650,
     "pdf_filename": "2224650_Спецификация ЛГ Автоматика Югснаб.pdf",
     "file_priority": 0,
@@ -42,10 +154,171 @@
     "class_code": "180198"
   },
   {
+    "eos_id": 2224650,
+    "pdf_filename": "2224650_ЛГ Автоматика новый сайт 1.pdf",
+    "file_priority": 1,
+    "variant_execution_id": null,
+    "class_code": "180198"
+  },
+  {
+    "eos_id": 2224650,
+    "pdf_filename": "2224650_Сертифкат пономочий ЛГавтоматика до 25 года_.pdf",
+    "file_priority": 2,
+    "variant_execution_id": null,
+    "class_code": "180198"
+  },
+  {
+    "eos_id": 2236444,
+    "pdf_filename": "2236444_ТУ 26-07-391-2008.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "18010107"
+  },
+  {
+    "eos_id": 2236616,
+    "pdf_filename": "2236616_ТУ 26-07-177-85.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "18010107"
+  },
+  {
     "eos_id": 2237049,
     "pdf_filename": "2237049_ТУ 3742-011-62603588-2010.pdf",
     "file_priority": 0,
     "variant_execution_id": null,
     "class_code": "18010107"
+  },
+  {
+    "eos_id": 2238515,
+    "pdf_filename": "2238515_ТУ 3742-038-71430388-2011.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "18010107"
+  },
+  {
+    "eos_id": 1062860,
+    "pdf_filename": "1062860_ИТЦЯ 463439 114-01 ТУ.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "0901080299"
+  },
+  {
+    "eos_id": 1280783,
+    "pdf_filename": "1280783_R01.KK.1 UMA.LAB.TM.OK.WD002.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "1805"
+  },
+  {
+    "eos_id": 1305728,
+    "pdf_filename": "1305728_A-173714 лист 4.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "1003040399"
+  },
+  {
+    "eos_id": 1318719,
+    "pdf_filename": "1318719_122 0534.Н.304.21100-АР2 изм.3 лист 10.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "070599"
+  },
+  {
+    "eos_id": 1334252,
+    "pdf_filename": "1334252_1391-00-1081-01.03.04.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "1003030298"
+  },
+  {
+    "eos_id": 1340926,
+    "pdf_filename": "1340926_BLR1.D.110.1.0UJA&&JNB&&.022.DC.0002[1].pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "1805"
+  },
+  {
+    "eos_id": 1580560,
+    "pdf_filename": "1580560_R01 KK34 0 0 AK TT WD006=r1.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "09010599"
+  },
+  {
+    "eos_id": 2109335,
+    "pdf_filename": "2109335_ТУ_3790-001-78976334-2012_ССД_изм.015_22.02.2021__изм._2_.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "180299"
+  },
+  {
+    "eos_id": 2194762,
+    "pdf_filename": "2194762_MXN.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "1003040399"
+  },
+  {
+    "eos_id": 2195773,
+    "pdf_filename": "2195773_ГОСТ 21424-93 муфты.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "1003030298"
+  },
+  {
+    "eos_id": 2196228,
+    "pdf_filename": "2196228_Фрезы EMT-0309,HMT-0309,EMF-8037,ERM-8037 INNOTECH.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "090106070202"
+  },
+  {
+    "eos_id": 2197728,
+    "pdf_filename": "2197728_с 2 ипс АП46_00_00_000_02_Арматурный_пучок_АП_46_исполнение_3_модернизация 1.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "070304"
+  },
+  {
+    "eos_id": 2203004,
+    "pdf_filename": "2203004_Секция ЕИНЯ 681828.005_МТР.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "0901080299"
+  },
+  {
+    "eos_id": 2209255,
+    "pdf_filename": "2209255_ТУ стенды СЭМ.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "1003040399"
+  },
+  {
+    "eos_id": 2211999,
+    "pdf_filename": "2211999_НЭП005.01.02.101 Мембрана МХ200-2 нижняя (ПРОВЕРЕНО).pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "1003040399"
+  },
+  {
+    "eos_id": 2217559,
+    "pdf_filename": "2217559_328.00.00.000 ТУ.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "0901080299"
+  },
+  {
+    "eos_id": 2237174,
+    "pdf_filename": "2237174_104009.0000.170012-ТХ.ИТТ20.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "0901080299"
+  },
+  {
+    "eos_id": 2310162,
+    "pdf_filename": "2310162_KUR.0130.00USV.0.AT.PA0001.S0001.pdf",
+    "file_priority": 0,
+    "variant_execution_id": null,
+    "class_code": "09010599"
   }
 ]
