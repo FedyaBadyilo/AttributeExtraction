@@ -1,0 +1,138 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "case_id": "tu-born-digital-1062860-p010",
+      "data_source": "nsi",
+      "doc_type": "tu_tz",
+      "technical_tags": [
+        "born_digital_good"
+      ],
+      "source": {
+        "path": "data.local/input_data_raw/1062860_ИТЦЯ 463439 114-01 ТУ.pdf",
+        "page_ranges": [
+          {
+            "start": 10,
+            "end": 10
+          }
+        ]
+      },
+      "transformations": [],
+      "input": {
+        "path": "data.local/benchmark-input/tu-born-digital-1062860-p010.pdf",
+        "sha256": "1ca767ca14bf03ebdddf3e8c3d999b6afd665448b5ce4b18ba1f223d07458f9a"
+      },
+      "reference_path": "research/datasets/ocr_benchmark/markdown_reference/tu-born-digital-1062860-p010.md"
+    },
+    {
+      "case_id": "scan-tu-1062860-p020",
+      "data_source": "nsi",
+      "doc_type": "tu_tz",
+      "technical_tags": [
+        "image_only_scan",
+        "dense_table"
+      ],
+      "source": {
+        "path": "data.local/input_data_raw/1062860_ИТЦЯ 463439 114-01 ТУ.pdf",
+        "page_ranges": [
+          {
+            "start": 20,
+            "end": 20
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "op": "render_scan",
+          "dpi": 300,
+          "color_mode": "grayscale"
+        }
+      ],
+      "input": {
+        "path": "data.local/benchmark-input/scan-tu-1062860-p020.pdf",
+        "sha256": "c3155f602ab95fdf7be7f12414a59606a8e06a29072d3a279f3b46b061d85637"
+      },
+      "reference_path": "research/datasets/ocr_benchmark/markdown_reference/scan-tu-1062860-p020.md"
+    },
+    {
+      "case_id": "supplement-pa0117-p002",
+      "data_source": "ukidim",
+      "doc_type": "tu_tz",
+      "technical_tags": [
+        "revision_or_supplement",
+        "dense_table",
+        "image_only_scan"
+      ],
+      "source": {
+        "path": "data.local/input_data_ukidim/pdf/Дополнение №1 к ПА.0117ТЗ.pdf",
+        "page_ranges": [
+          {
+            "start": 2,
+            "end": 2
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "op": "render_scan",
+          "dpi": 300,
+          "color_mode": "grayscale"
+        }
+      ],
+      "input": {
+        "path": "data.local/benchmark-input/supplement-pa0117-p002.pdf",
+        "sha256": "f6fc8e8115f4ba63c46155314b979dba993edc99a679e876ab099830e91781d8"
+      },
+      "reference_path": "research/datasets/ocr_benchmark/markdown_reference/supplement-pa0117-p002.md"
+    },
+    {
+      "case_id": "spec-kur0130-p005-p007",
+      "data_source": "nsi",
+      "doc_type": "specification",
+      "technical_tags": [
+        "dense_table",
+        "table_across_pages",
+        "born_digital_good"
+      ],
+      "source": {
+        "path": "data.local/input_data_raw/2310162_KUR.0130.00USV.0.AT.PA0001.S0001.pdf",
+        "page_ranges": [
+          {
+            "start": 5,
+            "end": 7
+          }
+        ]
+      },
+      "transformations": [],
+      "input": {
+        "path": "data.local/benchmark-input/spec-kur0130-p005-p007.pdf",
+        "sha256": "4c95e8691fec9f774cc1619ac33f9788420fa497a3f0db03bda470d229a3e07f"
+      },
+      "reference_path": "research/datasets/ocr_benchmark/markdown_reference/spec-kur0130-p005-p007.md"
+    },
+    {
+      "case_id": "catalog-belimo-p020",
+      "data_source": "nsi",
+      "doc_type": "catalog",
+      "technical_tags": [
+        "multi_column",
+        "images_and_diagrams"
+      ],
+      "source": {
+        "path": "data.local/input_data_raw/760506_Katalog_Belimo.pdf",
+        "page_ranges": [
+          {
+            "start": 20,
+            "end": 20
+          }
+        ]
+      },
+      "transformations": [],
+      "input": {
+        "path": "data.local/benchmark-input/catalog-belimo-p020.pdf",
+        "sha256": "71d0f041ac71e741cbed046524aaa82a3e7bdc76f17022080fd0d98108f7c016"
+      },
+      "reference_path": "research/datasets/ocr_benchmark/markdown_reference/catalog-belimo-p020.md"
+    }
+  ]
+}
