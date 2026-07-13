@@ -1,0 +1,63 @@
+"""Offline text-metric tests."""
+
+from __future__ import annotations
+
+import pytest
+
+from research.benchmarks.document_parsing.scoring import score_text
+
+
+def test_perfect_match_after_canonicalization() -> None:
+    pred = "# **Елка**\n\n| 0 | A |\n| --- | --- |\n| 1 | B |"
+    gt = "# Ёлка\n\n| A |\n| --- |\n| B |"
+
+    scores = score_text(pred, gt)
+
+    assert scores.cer == 0.0
+    assert scores.wer == 0.0
+    assert scores.token_f1 == 1.0
+
+
+def test_single_word_typo() -> None:
+    scores = score_text("bat", "cat")
+
+    assert scores.cer == pytest.approx(1 / 3)
+    assert scores.wer == 1.0
+    assert scores.token_f1 == 0.0
+
+
+@pytest.mark.parametrize(
+    ("pred", "gt", "expected"),
+    [
+        ("", "", (0.0, 0.0, 1.0)),
+        ("x", "", (1.0, 1.0, 0.0)),
+        ("", "x", (1.0, 1.0, 0.0)),
+    ],
+)
+def test_empty_input_semantics(
+    pred: str,
+    gt: str,
+    expected: tuple[float, float, float],
+) -> None:
+    scores = score_text(pred, gt)
+
+    assert (scores.cer, scores.wer, scores.token_f1) == expected
+
+
+def test_token_f1_is_multiset_bag_of_words() -> None:
+    scores = score_text("a b b", "a a b")
+
+    assert scores.token_precision == pytest.approx(2 / 3)
+    assert scores.token_recall == pytest.approx(2 / 3)
+    assert scores.token_f1 == pytest.approx(2 / 3)
+
+
+def test_table_multiline_is_flattened_for_text_metrics() -> None:
+    pred = "| 0 | key | line 1 line 2 |\n| --- | --- | --- |"
+    gt = "| key | line 1<br>line 2 |"
+
+    scores = score_text(pred, gt)
+
+    assert scores.cer == 0.0
+    assert scores.wer == 0.0
+    assert scores.token_f1 == 1.0
