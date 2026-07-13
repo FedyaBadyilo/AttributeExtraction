@@ -8,3 +8,6 @@ pandas==2.3.3
 xlrd==1.2.0
 pyxlsb==1.0.10
 streamlit==1.56.0
+jiwer==4.0.0
+table-recognition-metric==0.0.6
+apted==1.0.3
