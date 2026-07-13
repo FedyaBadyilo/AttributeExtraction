@@ -41,10 +41,26 @@ Expected structure:
 
 ```text
 research/
+  benchmarks/
   datasets/
   lab/
   steps/
 ```
+
+## `research/benchmarks/`
+
+Benchmark pipelines that **run step logic on an external dataset** — often across
+several steps — and score the resulting predictions. This is the main boundary
+vs `research/steps/<step_name>/eval/`: step eval usually takes predictions from
+that step's `output/` (or `--source`) and scores them against ground truth
+without re-running the step on a dedicated benchmark dataset; a benchmark owns
+the dataset adapter, (re)runs the workflow under test, and materializes pred
+artifacts before scoring.
+
+A benchmark owns its dataset adapter, run artifacts, scoring contract, eval
+wiring, and offline tests. Benchmark-specific conversion of intermediate step
+outputs belongs here. Generic MLflow orchestration remains in
+`infra/research_eval/`, while production logic remains in `research/steps/`.
 
 ## `research/datasets/`
 
@@ -79,7 +95,9 @@ Responsibilities:
 
 - `domain/` — clean step logic that should stay independent of debug runs and eval orchestration.
 - `run/` — local debug/research entrypoints and file-system orchestration.
-- `eval/` — step-specific evaluation.
+- `eval/` — step-specific evaluation; usually scores existing predictions from
+  `output/` without re-running the step on a separate benchmark dataset (see
+  `research/benchmarks/`).
 - `tests/` — step-local pytest suite.
 - `input/` — optional step-local stubs or templates.
 - `output/` — local debug artifacts.
