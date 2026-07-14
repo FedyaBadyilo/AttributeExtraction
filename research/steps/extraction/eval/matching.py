@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 import re
+import unicodedata
 from typing import Any
 
 from research.steps.attribute_grouping.domain.models import AttrType
@@ -12,6 +13,19 @@ from research.steps.extraction.eval.models import (
 )
 
 _WS_RE = re.compile(r"\s+")
+_CARET_POWER_RE = re.compile(r"\^(\d+)")
+_SUPERSCRIPT_POWER_RE = re.compile(r"[⁰¹²³⁴⁵⁶⁷⁸⁹]+")
+_TEMP_UNIT_RE = re.compile(r"^(?:°|⁰|˚)?\s*[cс]$")
+_SUPERSCRIPT_TO_DIGIT = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789")
+
+# Canonical forms for high-frequency equivalent spellings (E006 mass cases).
+_UNIT_CANONICAL: dict[str, str] = {
+    "мес": "месяц",
+    "месяц": "месяц",
+    "ph": "ph",
+    "ед. ph": "ph",
+    "ед ph": "ph",
+}
 
 
 def confidence_label(high_confidence: bool | None) -> ConfidenceLabel:
@@ -103,10 +117,60 @@ def _matches_enum_list(gt_value: Any, pred_value: Any) -> bool:
     return {str(item) for item in gt_items} == {str(item) for item in pred_items}
 
 
-def _matches_unit(gt_unit: str | None, pred_unit: str | None) -> bool:
+def _powers_to_caret(text: str) -> str:
+    text = _CARET_POWER_RE.sub(r"^\1", text)
+    return _SUPERSCRIPT_POWER_RE.sub(
+        lambda match: "^" + match.group(0).translate(_SUPERSCRIPT_TO_DIGIT),
+        text,
+    )
+
+
+def normalize_unit(unit: str) -> str:
+    """Deterministic unit normalization for eval matching (mass E006-style cases)."""
+    # NFC (not NFKC): compatibility decomposition would flatten ³→3 and ⁰→0.
+    text = unicodedata.normalize("NFC", _normalize_string(unit))
+    text = text.replace("\u2103", "°C").replace("\u2109", "°F")
+    text = text.casefold()
+    text = _WS_RE.sub(" ", text).strip()
+    # Temperature forms before caret conversion so ⁰C stays recognizable.
+    if _TEMP_UNIT_RE.fullmatch(text):
+        return "°c"
+    text = _powers_to_caret(text)
+    return _UNIT_CANONICAL.get(text, text)
+
+
+def _matches_unit_deterministic(
+    gt_unit: str | None,
+    pred_unit: str | None,
+) -> tuple[bool, str]:
+    if gt_unit is None or pred_unit is None:
+        return False, "unit_mismatch"
+    gt_norm = normalize_unit(gt_unit)
+    pred_norm = normalize_unit(pred_unit)
+    if gt_norm == pred_norm:
+        if _normalize_string(gt_unit).casefold() == _normalize_string(pred_unit).casefold():
+            return True, "unit_casefold_exact"
+        return True, "unit_normalized"
+    return False, "unit_needs_judge"
+
+
+def needs_unit_judge(
+    *,
+    gt_value: Any,
+    pred_value: Any,
+    gt_unit: str | None,
+    pred_unit: str | None,
+    has_unit: bool,
+    unit_matching_enabled: bool,
+) -> bool:
+    if not unit_matching_enabled or not has_unit:
+        return False
+    if gt_value is None or pred_value is None:
+        return False
     if gt_unit is None or pred_unit is None:
         return False
-    return _normalize_string(gt_unit).casefold() == _normalize_string(pred_unit).casefold()
+    matched, _ = _matches_unit_deterministic(gt_unit, pred_unit)
+    return not matched
 
 
 def _with_unit_match(
@@ -117,6 +181,7 @@ def _with_unit_match(
     gt_unit: str | None,
     pred_unit: str | None,
     string_judge_used: bool = False,
+    unit_judge_verdict: bool | None = None,
 ) -> MatchResult:
     if not apply_unit_matching:
         return MatchResult(
@@ -125,13 +190,24 @@ def _with_unit_match(
             match_method=match_method,
             string_judge_used=string_judge_used,
         )
-    unit_match = _matches_unit(gt_unit, pred_unit)
+
+    unit_match, unit_match_method = _matches_unit_deterministic(gt_unit, pred_unit)
+    unit_judge_used = False
+    if not unit_match and unit_judge_verdict is not None:
+        unit_match = unit_judge_verdict
+        unit_match_method = "unit_llm_judge"
+        unit_judge_used = True
+    elif not unit_match:
+        unit_match_method = "unit_mismatch" if unit_match_method == "unit_needs_judge" else unit_match_method
+
     return MatchResult(
         value_match=value_match,
         unit_match=unit_match,
         is_match=value_match and unit_match,
         match_method=match_method,
+        unit_match_method=unit_match_method,
         string_judge_used=string_judge_used,
+        unit_judge_used=unit_judge_used,
     )
 
 
@@ -141,6 +217,7 @@ def match_values(
     pred_value: Any,
     attr_type: AttrType,
     string_judge_verdict: bool | None = None,
+    unit_judge_verdict: bool | None = None,
     gt_unit: str | None = None,
     pred_unit: str | None = None,
     unit_matching_enabled: bool = False,
@@ -159,49 +236,46 @@ def match_values(
             "for an attribute with units"
         )
 
+    unit_kwargs = {
+        "apply_unit_matching": apply_unit_matching,
+        "gt_unit": gt_unit,
+        "pred_unit": pred_unit,
+        "unit_judge_verdict": unit_judge_verdict,
+    }
+
     if attr_type == AttrType.NUMBER:
         return _with_unit_match(
             value_match=_matches_number(gt_value, pred_value),
             match_method="number_exact",
-            apply_unit_matching=apply_unit_matching,
-            gt_unit=gt_unit,
-            pred_unit=pred_unit,
+            **unit_kwargs,
         )
 
     if attr_type == AttrType.RANGE:
         return _with_unit_match(
             value_match=_matches_range(gt_value, pred_value),
             match_method="range_exact",
-            apply_unit_matching=apply_unit_matching,
-            gt_unit=gt_unit,
-            pred_unit=pred_unit,
+            **unit_kwargs,
         )
 
     if attr_type == AttrType.ENUM:
         return _with_unit_match(
             value_match=str(gt_value) == str(pred_value),
             match_method="enum_exact",
-            apply_unit_matching=apply_unit_matching,
-            gt_unit=gt_unit,
-            pred_unit=pred_unit,
+            **unit_kwargs,
         )
 
     if attr_type == AttrType.ENUM_LIST:
         return _with_unit_match(
             value_match=_matches_enum_list(gt_value, pred_value),
             match_method="enum_list_set",
-            apply_unit_matching=apply_unit_matching,
-            gt_unit=gt_unit,
-            pred_unit=pred_unit,
+            **unit_kwargs,
         )
 
     if attr_type == AttrType.BOOL:
         return _with_unit_match(
             value_match=gt_value == pred_value,
             match_method="bool_exact",
-            apply_unit_matching=apply_unit_matching,
-            gt_unit=gt_unit,
-            pred_unit=pred_unit,
+            **unit_kwargs,
         )
 
     deterministic_match, method = _matches_string_deterministic(str(gt_value), str(pred_value))
@@ -209,25 +283,19 @@ def match_values(
         return _with_unit_match(
             value_match=True,
             match_method=method,
-            apply_unit_matching=apply_unit_matching,
-            gt_unit=gt_unit,
-            pred_unit=pred_unit,
+            **unit_kwargs,
         )
 
     if string_judge_verdict is not None:
         return _with_unit_match(
             value_match=string_judge_verdict,
             match_method="string_llm_judge",
-            apply_unit_matching=apply_unit_matching,
-            gt_unit=gt_unit,
-            pred_unit=pred_unit,
             string_judge_used=True,
+            **unit_kwargs,
         )
 
     return _with_unit_match(
         value_match=False,
         match_method=method,
-        apply_unit_matching=apply_unit_matching,
-        gt_unit=gt_unit,
-        pred_unit=pred_unit,
+        **unit_kwargs,
     )

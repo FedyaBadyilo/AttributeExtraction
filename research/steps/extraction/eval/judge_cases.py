@@ -4,7 +4,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import TypeVar
 
-from research.steps.extraction.eval.matching import needs_string_judge
+from research.steps.extraction.eval.matching import needs_string_judge, needs_unit_judge
 from research.steps.extraction.eval.models import (
     EvalAttribute,
     GroundTruthSlot,
@@ -58,10 +58,42 @@ def collect_unit_judge_cases(
     universe: list[EvalAttribute],
     gt_index: dict[SlotKey, GroundTruthSlot],
     predictions_by_eos: dict[int, dict[str, PredictionSlot]],
-    string_verdicts: dict[SlotKey, bool],
+    unit_matching_enabled: bool,
 ) -> list[UnitJudgeCase]:
-    _ = (universe, gt_index, predictions_by_eos, string_verdicts)
-    return []
+    if not unit_matching_enabled:
+        return []
+
+    cases: list[UnitJudgeCase] = []
+    for slot in universe:
+        key = _slot_key(slot.eos_id, slot.attr_id)
+        gt = gt_index[key]
+        pred = predictions_by_eos[slot.eos_id][slot.attr_id]
+        if not needs_unit_judge(
+            gt_value=gt.value,
+            pred_value=pred.value,
+            gt_unit=gt.unit,
+            pred_unit=pred.unit,
+            has_unit=slot.has_unit,
+            unit_matching_enabled=unit_matching_enabled,
+        ):
+            continue
+        gt_unit = gt.unit
+        pred_unit = pred.unit
+        if gt_unit is None or pred_unit is None:
+            raise ValueError(
+                "needs_unit_judge selected a slot with null unit: "
+                f"eos_id={slot.eos_id}, attr_id={slot.attr_id}"
+            )
+        cases.append(
+            UnitJudgeCase(
+                eos_id=slot.eos_id,
+                attr_id=slot.attr_id,
+                attr_name=slot.attr_name,
+                gt_unit=gt_unit,
+                pred_unit=pred_unit,
+            )
+        )
+    return cases
 
 
 def _resolve_judge_cases(

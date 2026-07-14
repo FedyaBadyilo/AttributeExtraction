@@ -124,8 +124,11 @@ def test_unit_matching_requires_pred_unit_when_gt_unit_set() -> None:
     )
 
     assert match.is_match and match.unit_match is True
+    assert match.unit_match_method == "unit_casefold_exact"
     assert not mismatch.is_match and mismatch.unit_match is False
+    assert mismatch.unit_match_method == "unit_mismatch"
     assert not missing_pred.is_match and missing_pred.unit_match is False
+    assert missing_pred.unit_match_method == "unit_mismatch"
 
 
 def test_unit_matching_fails_fast_when_gt_unit_missing_for_unit_attr() -> None:
@@ -139,3 +142,46 @@ def test_unit_matching_fails_fast_when_gt_unit_missing_for_unit_attr() -> None:
             unit_matching_enabled=True,
             has_unit=True,
         )
+
+
+def test_unit_normalized_matches_without_judge() -> None:
+    cases = [
+        ("°С", "⁰C"),
+        ("м^3", "м³"),
+        ("мес", "месяц"),
+        ("кг/м^3", "кг/м³"),
+        ("pH", "ед. pH"),
+    ]
+    for gt_unit, pred_unit in cases:
+        result = match_values(
+            gt_value=10,
+            pred_value=10,
+            attr_type=AttrType.NUMBER,
+            gt_unit=gt_unit,
+            pred_unit=pred_unit,
+            unit_matching_enabled=True,
+            has_unit=True,
+        )
+        assert result.is_match, (gt_unit, pred_unit)
+        assert result.unit_match is True
+        assert result.unit_match_method == "unit_normalized"
+        assert not result.unit_judge_used
+
+
+def test_unit_judge_verdict_overrides_mismatch() -> None:
+    result = match_values(
+        gt_value=10,
+        pred_value=10,
+        attr_type=AttrType.NUMBER,
+        gt_unit="кг",
+        pred_unit="килограмм",
+        unit_matching_enabled=True,
+        has_unit=True,
+        unit_judge_verdict=True,
+    )
+
+    assert result.is_match
+    assert result.unit_match is True
+    assert result.unit_judge_used
+    assert result.unit_match_method == "unit_llm_judge"
+    assert result.match_method == "number_exact"

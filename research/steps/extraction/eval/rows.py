@@ -20,10 +20,12 @@ def build_eval_rows(
     gt_index: dict[SlotKey, GroundTruthSlot],
     predictions_by_eos: dict[int, dict[str, PredictionSlot]],
     string_verdicts: dict[SlotKey, bool] | None = None,
+    unit_verdicts: dict[SlotKey, bool] | None = None,
     unit_matching_enabled: bool = False,
 ) -> list[EvalRow]:
     rows: list[EvalRow] = []
     string_verdicts = string_verdicts or {}
+    unit_verdicts = unit_verdicts or {}
     for slot in universe:
         key = _slot_key(slot.eos_id, slot.attr_id)
         if key not in gt_index:
@@ -40,11 +42,13 @@ def build_eval_rows(
         gt = gt_index[key]
         pred = predictions[slot.attr_id]
         string_judge_verdict = string_verdicts.get(key)
+        unit_judge_verdict = unit_verdicts.get(key)
         match = match_values(
             gt_value=gt.value,
             pred_value=pred.value,
             attr_type=slot.attr_type,
             string_judge_verdict=string_judge_verdict,
+            unit_judge_verdict=unit_judge_verdict,
             gt_unit=gt.unit,
             pred_unit=pred.unit,
             unit_matching_enabled=unit_matching_enabled,
@@ -73,7 +77,9 @@ def build_eval_rows(
                 unit_match=match.unit_match,
                 is_match=match.is_match,
                 match_method=match.match_method,
+                unit_match_method=match.unit_match_method,
                 string_judge_used=match.string_judge_used,
+                unit_judge_used=match.unit_judge_used,
                 base_label=base_label,
                 confidence_label=conf_label,
             )

@@ -59,6 +59,18 @@ python -m research.steps.extraction.eval.run \
 При включении unit matching применяется **только** к атрибутам с `units` в
 `class_attribute_sets`. Для остальных атрибутов `unit_match` остаётся `null`.
 
+Сопоставление единиц:
+
+1. deterministic normalize (NFC, `^n`/superscript → caret form, массовые синонимы вроде
+   `мес`/`месяц`, варианты `°C`/`⁰C`/`℃`) — без LLM;
+2. если normalize не совпал и оба unit непустые — LLM unit judge
+   (`LLMUnitJudge`), по умолчанию включён вместе с `--unit-matching`
+   (отключение только через `use_default_unit_judge=False` / injectable fake,
+   как у string judge).
+
+В `rows.jsonl`: `unit_match_method` (`unit_casefold_exact` /
+`unit_normalized` / `unit_llm_judge` / `unit_mismatch`), `unit_judge_used`.
+
 Требование: `ground_truth.jsonl` должен содержать поле `unit` на строках. Для
 атрибутов с ЕИ при непустом GT value `gt_unit` обязан быть задан (иначе fail-fast).
 
@@ -100,7 +112,9 @@ Eval сохраняет только важные параметры pipeline co
 - `RERANKING.*` — rerank limits, grouping thresholds and rerank LLM;
 - `EXTRACTION.*` — extraction LLM, concurrency and confidence thresholds.
 
-Системные параметры eval, например `source`, `unit_matching_enabled` и `string_judge_enabled`, остаются в `summary.json`, но не логируются как MLflow params.
+Системные параметры eval, например `source`, `unit_matching_enabled`,
+`string_judge_enabled` и `unit_judge_enabled`, остаются в `summary.json`, но не
+логируются как MLflow params.
 
 ## MLflow Dataset
 
@@ -110,7 +124,8 @@ Adapter логирует ground truth через `mlflow.log_input()` (`context=
 
 Eval сохраняет:
 
-- `summary.json` — основные параметры eval, включая `unit_matching_enabled`;
+- `summary.json` — основные параметры eval, включая `unit_matching_enabled`,
+  `string_judge_call_count`, `unit_judge_call_count`;
 - `rows.jsonl` — строка на каждый `(eos_id, attr_id)` slot с GT, prediction, match details, label и confidence;
 - `errors/fp_1.json` — ложные извлечения по пустому GT;
 - `errors/fp_2.json` — несовпавшие непустые значения;
@@ -138,12 +153,15 @@ python -m research.steps.extraction.eval.run \
 
 ## Локальная проверка без MLflow и LLM
 
-Для smoke-check можно вызвать adapter напрямую и отключить default LLM judge:
+Для smoke-check можно вызвать adapter напрямую и отключить default LLM judges:
 
 ```python
 from research.steps.extraction.eval.adapter import ExtractionEvalAdapter
 
-result = ExtractionEvalAdapter(use_default_string_judge=False).evaluate(
+result = ExtractionEvalAdapter(
+    use_default_string_judge=False,
+    use_default_unit_judge=False,
+).evaluate(
     "research/steps/extraction/output"
 )
 print(result.metrics)

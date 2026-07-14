@@ -1,15 +1,16 @@
 from __future__ import annotations
 
-from research.steps.attribute_grouping.domain.models import AttrType
 from research.steps.extraction.eval.data import (
     build_eval_universe,
     build_ground_truth_index,
 )
 from research.steps.extraction.eval.judge_cases import (
     collect_string_judge_cases,
+    collect_unit_judge_cases,
     resolve_string_judges,
+    resolve_unit_judges,
 )
-from research.steps.extraction.eval.models import PredictionSlot, StringJudgeCase
+from research.steps.extraction.eval.models import PredictionSlot, StringJudgeCase, UnitJudgeCase
 from research.steps.extraction.eval.rows import build_eval_rows
 
 
@@ -140,4 +141,152 @@ def test_collect_skips_non_string_attr_types() -> None:
         predictions_by_eos=predictions,
     )
 
+    assert cases == []
+
+
+def test_collect_and_resolve_unit_judges() -> None:
+    universe = build_eval_universe(
+        [{"eos_id": 1, "class_code": "c1"}],
+        {
+            "c1": [{
+                "attr_id": "a1",
+                "attr_name": "A1",
+                "descr": None,
+                "attr_type": "Вещественное число",
+                "for_extraction": True,
+                "units": ["кг", "г"],
+                "allowed_values": None,
+            }],
+        },
+    )
+    gt_index = build_ground_truth_index([
+        {
+            "gid": 1,
+            "attr_id": "a1",
+            "attr_name": "A1",
+            "value": 10,
+            "unit": "килограмм",
+        },
+    ])
+    predictions = {
+        1: {
+            "a1": PredictionSlot(
+                eos_id=1,
+                attr_id="a1",
+                value=10,
+                unit="кг",
+                high_confidence=True,
+            ),
+        },
+    }
+
+    cases = collect_unit_judge_cases(
+        universe=universe,
+        gt_index=gt_index,
+        predictions_by_eos=predictions,
+        unit_matching_enabled=True,
+    )
+    assert len(cases) == 1
+    assert cases[0].gt_unit == "килограмм"
+    assert cases[0].pred_unit == "кг"
+
+    calls: list[UnitJudgeCase] = []
+
+    def fake_judge(case: UnitJudgeCase) -> bool:
+        calls.append(case)
+        return True
+
+    verdicts = resolve_unit_judges(cases, fake_judge, max_workers=2)
+    rows = build_eval_rows(
+        universe=universe,
+        gt_index=gt_index,
+        predictions_by_eos=predictions,
+        unit_verdicts=verdicts,
+        unit_matching_enabled=True,
+    )
+
+    assert len(calls) == 1
+    assert rows[0].is_match
+    assert rows[0].unit_match is True
+    assert rows[0].unit_judge_used
+    assert rows[0].unit_match_method == "unit_llm_judge"
+    assert rows[0].match_method == "number_exact"
+    assert rows[0].base_label == "TP"
+
+
+def test_collect_unit_skips_normalized_match() -> None:
+    universe = build_eval_universe(
+        [{"eos_id": 1, "class_code": "c1"}],
+        {
+            "c1": [{
+                "attr_id": "a1",
+                "attr_name": "A1",
+                "descr": None,
+                "attr_type": "Вещественное число",
+                "for_extraction": True,
+                "units": ["°С"],
+                "allowed_values": None,
+            }],
+        },
+    )
+    gt_index = build_ground_truth_index([
+        {"gid": 1, "attr_id": "a1", "attr_name": "A1", "value": 45, "unit": "°С"},
+    ])
+    predictions = {
+        1: {
+            "a1": PredictionSlot(
+                eos_id=1,
+                attr_id="a1",
+                value=45,
+                unit="⁰C",
+                high_confidence=True,
+            ),
+        },
+    }
+
+    cases = collect_unit_judge_cases(
+        universe=universe,
+        gt_index=gt_index,
+        predictions_by_eos=predictions,
+        unit_matching_enabled=True,
+    )
+    assert cases == []
+
+
+def test_collect_unit_disabled_when_unit_matching_off() -> None:
+    universe = build_eval_universe(
+        [{"eos_id": 1, "class_code": "c1"}],
+        {
+            "c1": [{
+                "attr_id": "a1",
+                "attr_name": "A1",
+                "descr": None,
+                "attr_type": "Вещественное число",
+                "for_extraction": True,
+                "units": ["кг"],
+                "allowed_values": None,
+            }],
+        },
+    )
+    gt_index = build_ground_truth_index([
+        {"gid": 1, "attr_id": "a1", "attr_name": "A1", "value": 10, "unit": "кг"},
+    ])
+    predictions = {
+        1: {
+            "a1": PredictionSlot(
+                eos_id=1,
+                attr_id="a1",
+                value=10,
+                unit="г",
+                high_confidence=True,
+            ),
+        },
+    }
+
+    cases = collect_unit_judge_cases(
+        universe=universe,
+        gt_index=gt_index,
+        predictions_by_eos=predictions,
+        unit_matching_enabled=False,
+    )
     assert cases == []

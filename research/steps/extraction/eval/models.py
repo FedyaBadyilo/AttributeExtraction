@@ -75,7 +75,9 @@ class MatchResult(BaseModel):
     unit_match: bool | None = None
     is_match: bool
     match_method: str
+    unit_match_method: str | None = None
     string_judge_used: bool = False
+    unit_judge_used: bool = False
 
 
 class EvalRow(BaseModel):
@@ -100,7 +102,9 @@ class EvalRow(BaseModel):
     unit_match: bool | None = None
     is_match: bool
     match_method: str
+    unit_match_method: str | None = None
     string_judge_used: bool = False
+    unit_judge_used: bool = False
     base_label: BaseLabel
     confidence_label: ConfidenceLabel
 
@@ -117,4 +121,6 @@ class EvalSummary(BaseModel):
     )
     string_judge_enabled: bool
     string_judge_call_count: int = 0
+    unit_judge_enabled: bool = False
+    unit_judge_call_count: int = 0
     source: str

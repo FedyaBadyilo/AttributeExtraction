@@ -192,8 +192,60 @@ def test_adapter_unit_matching_fails_without_gt_unit_field(
     with pytest.raises(ValueError, match="explicit 'unit' field"):
         ExtractionEvalAdapter(
             use_default_string_judge=False,
+            use_default_unit_judge=False,
             unit_matching_enabled=True,
         ).evaluate(source)
+
+
+def test_adapter_unit_judge_fake_accepts_equivalent_unit(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "output"
+    source.mkdir()
+    _write_extraction(
+        source / "1_extraction.json",
+        [{"attribute_id": "a1", "value": 10, "unit": "килограмм"}],
+    )
+
+    monkeypatch.setattr(
+        "research.steps.extraction.eval.adapter.load_examples_manifest",
+        lambda: [{"eos_id": 1, "class_code": "c1"}],
+    )
+    monkeypatch.setattr(
+        "research.steps.extraction.eval.adapter.load_class_attribute_sets",
+        lambda: {
+            "c1": [
+                _raw_attr(
+                    "a1",
+                    "A1",
+                    attr_type="Вещественное число",
+                    units=["кг"],
+                )
+            ]
+        },
+    )
+    monkeypatch.setattr(
+        "research.steps.extraction.eval.adapter.load_ground_truth",
+        lambda: [{"gid": 1, "attr_id": "a1", "attr_name": "A1", "value": 10, "unit": "кг"}],
+    )
+    monkeypatch.setattr(
+        "research.steps.extraction.eval.adapter.pipeline_params_from_config",
+        lambda: {},
+    )
+    monkeypatch.setattr("research.steps.extraction.eval.adapter.mlflow.log_input", lambda *args, **kwargs: None)
+
+    result = ExtractionEvalAdapter(
+        use_default_string_judge=False,
+        unit_matching_enabled=True,
+        unit_judge=lambda case: case.gt_unit == "кг" and case.pred_unit == "килограмм",
+    ).evaluate(source)
+
+    assert result.metrics["accuracy"] == 1
+    assert result.metrics["tp_count"] == 1
+    summary = json.loads(Path(result.artifacts["summary.json"]).read_text(encoding="utf-8"))
+    assert summary["unit_judge_enabled"] is True
+    assert summary["unit_judge_call_count"] == 1
 
 
 def test_adapter_unit_matching_uses_gt_unit(
@@ -236,6 +288,7 @@ def test_adapter_unit_matching_uses_gt_unit(
 
     result = ExtractionEvalAdapter(
         use_default_string_judge=False,
+        use_default_unit_judge=False,
         unit_matching_enabled=True,
     ).evaluate(source)
 
@@ -243,3 +296,4 @@ def test_adapter_unit_matching_uses_gt_unit(
     assert result.metrics["fp2_count"] == 1
     summary = json.loads(Path(result.artifacts["summary.json"]).read_text(encoding="utf-8"))
     assert summary["unit_matching_enabled"] is True
+    assert summary["unit_judge_enabled"] is False
