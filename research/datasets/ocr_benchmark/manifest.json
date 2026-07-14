@@ -334,6 +334,283 @@
         "sha256": "6b84b13dc1c0a62840597b0452f462f7660ba3bdbbf93880e687d4fcd31eeed0"
       },
       "reference_path": "research/datasets/ocr_benchmark/markdown_reference/extract-completeness-2208215-p013.md"
+    },
+    {
+      "case_id": "tu-mixed-text-scan-2236444-p028-p030",
+      "data_source": "nsi",
+      "doc_type": "tu_tz",
+      "technical_tags": [
+        "mixed_text_and_scan"
+      ],
+      "purpose": "В одном input подряд born-digital страницы и image-only scan.",
+      "source": {
+        "path": "data.local/input_data_raw/2236444_ТУ 26-07-391-2008.pdf",
+        "page_ranges": [
+          {
+            "start": 28,
+            "end": 30
+          }
+        ]
+      },
+      "transformations": [],
+      "input": {
+        "path": "data.local/benchmark-input/tu-mixed-text-scan-2236444-p028-p030.pdf",
+        "sha256": "c469450379d67f697a8fc043efae0861cf7353424c7b1cb8d185efb9b0362046"
+      },
+      "reference_path": "research/datasets/ocr_benchmark/markdown_reference/tu-mixed-text-scan-2236444-p028-p030.md"
+    },
+    {
+      "case_id": "tu-bilingual-bssv-p005",
+      "data_source": "ukidim",
+      "doc_type": "tu_tz",
+      "technical_tags": [
+        "bilingual",
+        "born_digital_good"
+      ],
+      "purpose": "Параллельные RU/EN колонки в pipe-table (номер пункта | RU | EN) с пригодным text layer.",
+      "source": {
+        "path": "data.local/input_data_ukidim/pdf/ТЗ-ФС-БССВ-2020.pdf.pdf",
+        "page_ranges": [
+          {
+            "start": 5,
+            "end": 5
+          }
+        ]
+      },
+      "transformations": [],
+      "input": {
+        "path": "data.local/benchmark-input/tu-bilingual-bssv-p005.pdf",
+        "sha256": "e81880298622d851a3a3295bf3dc1db9e3ee630b735805985bbfe0f0b5fba075"
+      },
+      "reference_path": "research/datasets/ocr_benchmark/markdown_reference/tu-bilingual-bssv-p005.md"
+    },
+    {
+      "case_id": "tu-rotated-2220938-p003",
+      "data_source": "nsi",
+      "doc_type": "tu_tz",
+      "technical_tags": [
+        "rotated_page",
+        "born_digital_good"
+      ],
+      "purpose": "Нативный PDF `/Rotate 90` на всём листе с хорошим text layer.",
+      "source": {
+        "path": "data.local/input_data_raw/2220938_3742-024-49149890-2008(1).pdf",
+        "page_ranges": [
+          {
+            "start": 3,
+            "end": 3
+          }
+        ]
+      },
+      "transformations": [],
+      "input": {
+        "path": "data.local/benchmark-input/tu-rotated-2220938-p003.pdf",
+        "sha256": "2d524dd46546caa5ef62736b75ff38cb3d2895d8aba46cfd212cf0ea62a2ae87"
+      },
+      "reference_path": "research/datasets/ocr_benchmark/markdown_reference/tu-rotated-2220938-p003.md"
+    },
+    {
+      "case_id": "passport-2203020-p005",
+      "data_source": "nsi",
+      "doc_type": "passport",
+      "technical_tags": [
+        "born_digital_good"
+      ],
+      "purpose": "Паспорт — сведения о материалах основных деталей + ресурсы/гарантии (вместо p4 с пустой таблицей обезжиривания).",
+      "source": {
+        "path": "data.local/input_data_raw/2203020_Паспорт на 14с17п30-1 DN 50 PN 1,0 МПа.pdf",
+        "page_ranges": [
+          {
+            "start": 5,
+            "end": 5
+          }
+        ]
+      },
+      "transformations": [],
+      "input": {
+        "path": "data.local/benchmark-input/passport-2203020-p005.pdf",
+        "sha256": "37c6092d7fd2a88520d2ca3f9074081d11ce0448176b6378dc5995b5d7004ac8"
+      },
+      "reference_path": "research/datasets/ocr_benchmark/markdown_reference/passport-2203020-p005.md"
+    },
+    {
+      "case_id": "extract-title-2109335-p001",
+      "data_source": "nsi",
+      "doc_type": "tu_tz",
+      "technical_tags": [
+        "born_digital_good"
+      ],
+      "purpose": "Чистый born-digital титул (наименование, обозначение ТУ, согласования) без TOC на странице.",
+      "source": {
+        "path": "data.local/input_data_raw/2109335_ТУ_3790-001-78976334-2012_ССД_изм.015_22.02.2021__изм._2_.pdf",
+        "page_ranges": [
+          {
+            "start": 1,
+            "end": 1
+          }
+        ]
+      },
+      "transformations": [],
+      "input": {
+        "path": "data.local/benchmark-input/extract-title-2109335-p001.pdf",
+        "sha256": "a13850acd9186893ce0776cae32f319c08acbb17de4bf45b4972d81ef51d406f"
+      },
+      "reference_path": "research/datasets/ocr_benchmark/markdown_reference/extract-title-2109335-p001.md"
+    },
+    {
+      "case_id": "extract-tech-operating-pa0117-p004-p005",
+      "data_source": "ukidim",
+      "doc_type": "tu_tz",
+      "technical_tags": [
+        "born_digital_good",
+        "dense_table",
+        "table_across_pages"
+      ],
+      "purpose": "Параметры бака / среда / начало условий эксплуатации; таблица across pages. Не путать с «Дополнение №1».",
+      "source": {
+        "path": "data.local/input_data_ukidim/pdf/ПА.0117ТЗ.pdf",
+        "page_ranges": [
+          {
+            "start": 4,
+            "end": 5
+          }
+        ]
+      },
+      "transformations": [],
+      "input": {
+        "path": "data.local/benchmark-input/extract-tech-operating-pa0117-p004-p005.pdf",
+        "sha256": "5cf60739c43c3c0a3dbb18376e12d7756268428f3da3b93fafafe4770c6a374b"
+      },
+      "reference_path": "research/datasets/ocr_benchmark/markdown_reference/extract-tech-operating-pa0117-p004-p005.md"
+    },
+    {
+      "case_id": "extract-appendix-variants-2238515-p031-p032",
+      "data_source": "nsi",
+      "doc_type": "tu_tz",
+      "technical_tags": [
+        "born_digital_good",
+        "dense_table",
+        "table_across_pages"
+      ],
+      "purpose": "Прил. Б табл. Б.1 — широкая матрица исполнений с продолжением на p32.",
+      "source": {
+        "path": "data.local/input_data_raw/2238515_ТУ 3742-038-71430388-2011.pdf",
+        "page_ranges": [
+          {
+            "start": 31,
+            "end": 32
+          }
+        ]
+      },
+      "transformations": [],
+      "input": {
+        "path": "data.local/benchmark-input/extract-appendix-variants-2238515-p031-p032.pdf",
+        "sha256": "2b09c9bcbe16b8d866c2393776051526fd087ab09c8f3c1855d9a6a7dc6633be"
+      },
+      "reference_path": "research/datasets/ocr_benchmark/markdown_reference/extract-appendix-variants-2238515-p031-p032.md"
+    },
+    {
+      "case_id": "extract-appendix-tech-2208215-p074",
+      "data_source": "nsi",
+      "doc_type": "tu_tz",
+      "technical_tags": [
+        "born_digital_good",
+        "dense_table"
+      ],
+      "purpose": "Прил. Б табл. Б.2 — основные технические характеристики (широкая/merged шапка).",
+      "source": {
+        "path": "data.local/input_data_raw/2208215_ТУ 3742-012-62603588-2010.pdf",
+        "page_ranges": [
+          {
+            "start": 74,
+            "end": 74
+          }
+        ]
+      },
+      "transformations": [],
+      "input": {
+        "path": "data.local/benchmark-input/extract-appendix-tech-2208215-p074.pdf",
+        "sha256": "0d3393156b35ed9d1d690db4a9b01b7c65b72cea746b3434755cd6a981a45814"
+      },
+      "reference_path": "research/datasets/ocr_benchmark/markdown_reference/extract-appendix-tech-2208215-p074.md"
+    },
+    {
+      "case_id": "extract-materials-2238515-p150",
+      "data_source": "nsi",
+      "doc_type": "tu_tz",
+      "technical_tags": [
+        "born_digital_good",
+        "dense_table"
+      ],
+      "purpose": "Прил. Ж табл. Ж.1 — детали и марки материалов по исполнениям.",
+      "source": {
+        "path": "data.local/input_data_raw/2238515_ТУ 3742-038-71430388-2011.pdf",
+        "page_ranges": [
+          {
+            "start": 150,
+            "end": 150
+          }
+        ]
+      },
+      "transformations": [],
+      "input": {
+        "path": "data.local/benchmark-input/extract-materials-2238515-p150.pdf",
+        "sha256": "780affc0f3b39bf33b8b8adaf3e6922eda6048ce1d4661175e75e448a79d90dd"
+      },
+      "reference_path": "research/datasets/ocr_benchmark/markdown_reference/extract-materials-2238515-p150.md"
+    },
+    {
+      "case_id": "extract-bilingual-kv-bssv-p006-p007",
+      "data_source": "ukidim",
+      "doc_type": "tu_tz",
+      "technical_tags": [
+        "born_digital_good",
+        "bilingual",
+        "dense_table",
+        "table_across_pages"
+      ],
+      "purpose": "Bilingual kv-таблица характеристик across pages (сложнее RU/EN, чем prose на p5).",
+      "source": {
+        "path": "data.local/input_data_ukidim/pdf/ТЗ-ФС-БССВ-2020.pdf.pdf",
+        "page_ranges": [
+          {
+            "start": 6,
+            "end": 7
+          }
+        ]
+      },
+      "transformations": [],
+      "input": {
+        "path": "data.local/benchmark-input/extract-bilingual-kv-bssv-p006-p007.pdf",
+        "sha256": "c0a0e6c0f6de82072d8f6e677fe78541f3384363245a5da217bfb97e51dd50c5"
+      },
+      "reference_path": "research/datasets/ocr_benchmark/markdown_reference/extract-bilingual-kv-bssv-p006-p007.md"
+    },
+    {
+      "case_id": "extract-appendix-params-an12-p027-p028",
+      "data_source": "ukidim",
+      "doc_type": "tu_tz",
+      "technical_tags": [
+        "born_digital_good",
+        "dense_table",
+        "table_across_pages"
+      ],
+      "purpose": "Прил. А — характеристики теплообменника и режимы контуров across pages.",
+      "source": {
+        "path": "data.local/input_data_ukidim/pdf/АН12.065145.003 ТЗ.pdf",
+        "page_ranges": [
+          {
+            "start": 27,
+            "end": 28
+          }
+        ]
+      },
+      "transformations": [],
+      "input": {
+        "path": "data.local/benchmark-input/extract-appendix-params-an12-p027-p028.pdf",
+        "sha256": "7a8603eb00f69e0d5fd7dddbc40d3bcaa68e6a09231292e30335034db91859ea"
+      },
+      "reference_path": "research/datasets/ocr_benchmark/markdown_reference/extract-appendix-params-an12-p027-p028.md"
     }
   ]
 }
