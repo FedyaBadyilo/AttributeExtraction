@@ -143,7 +143,7 @@ input_data_ukidim/
 
 - `examples_manifest.json` — `eos_id` (= synthetic gid), `pdf_filename`, `file_priority`, `variant_execution_id`, `class_code`
 - `class_attribute_sets.json` — ключ `class_code`; `attr_id` = Excel `code`; `attr_type` ∈ {`string`,`number`,`enum`,`bool`}; `units` из DMF по `code_unit`; `allowed_values` из колонки `enum_list`; `for_extraction` / `exclusion_reason` из `build_ukidim/rules.py`
-- `ground_truth.jsonl` — `gid`, `attr_id`, `attr_name`, `value`, плюс `unit` (`null`, если единиц нет). Значения нормализуются (null-like, `0`→null, `|`→«или», bool/number)
+- `ground_truth.jsonl` — `gid`, `attr_id`, `attr_name`, `value`, плюс `unit` (`null`, если единиц нет). Значения нормализуются (null-like, `0`→null, `|`→«или», bool/number). Для атрибутов с `code_unit` (`units` не `null`) при непустом `value` поле `unit` обязательно — иначе build падает fail-fast.
 
 `measure_units_by_group` в processed не пишется — только in-memory при сборке `units`.
 

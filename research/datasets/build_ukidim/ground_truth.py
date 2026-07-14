@@ -75,6 +75,31 @@ def normalize_gt_value(value: object, value_type: str) -> Any:
     return value
 
 
+def resolve_gt_unit(
+    *,
+    units: list[str] | None,
+    value: Any,
+    raw_unit: object,
+    source: str,
+) -> str | None:
+    """Require a filled unit when the attribute has code_unit and value is set."""
+    if units is None:
+        return None
+    if value is None:
+        return None
+    unit = (
+        str(raw_unit).strip()
+        if raw_unit is not None and str(raw_unit).strip()
+        else None
+    )
+    if unit is None:
+        raise ValueError(
+            f"{source} has non-null value but missing unit "
+            f"(attribute has code_unit / units)"
+        )
+    return unit
+
+
 def _find_code_row(
     sheet: xlrd.sheet.Sheet,
     attr_codes: set[str],
@@ -371,13 +396,12 @@ def load_ground_truth_rows(
         for attr_id, raw in merged.items():
             meta = attr_by_id[attr_id]
             value = normalize_gt_value(raw["value"], meta["attr_type"])
-            unit = None
-            if meta.get("units") is not None:
-                unit = None if value is None else (
-                    str(raw["unit"]).strip()
-                    if raw.get("unit") is not None and str(raw["unit"]).strip()
-                    else None
-                )
+            unit = resolve_gt_unit(
+                units=meta.get("units"),
+                value=value,
+                raw_unit=raw.get("unit"),
+                source=f"{gt_path}: gid={gid}, attr_id={attr_id!r}",
+            )
             rows.append(
                 {
                     "gid": gid,

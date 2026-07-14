@@ -2,11 +2,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from openpyxl import Workbook
 
 from research.datasets.build_ukidim.ground_truth import (
     is_null_like,
     normalize_gt_value,
+    resolve_gt_unit,
 )
 from research.datasets.build_ukidim.ids import assert_no_gid_collisions, recpart_to_gid
 from research.datasets.build_ukidim.manifest import read_manifest
@@ -45,6 +47,14 @@ def test_normalize_gt_value_number_bool_enum_pipe() -> None:
     assert normalize_gt_value("нет", "bool") is False
     assert normalize_gt_value("A|B", "enum") == "A или B"
     assert normalize_gt_value("A|-|B", "enum") == "A или B"
+
+
+def test_resolve_gt_unit_requires_unit_for_non_null_value() -> None:
+    assert resolve_gt_unit(units=None, value=12, raw_unit=None, source="x") is None
+    assert resolve_gt_unit(units=["кг"], value=None, raw_unit=None, source="x") is None
+    assert resolve_gt_unit(units=["кг"], value=12, raw_unit="кг", source="x") == "кг"
+    with pytest.raises(ValueError, match="missing unit"):
+        resolve_gt_unit(units=["кг"], value=12, raw_unit=None, source="x: attr_id='a1'")
 
 
 def test_read_manifest_fixture(tmp_path: Path) -> None:
