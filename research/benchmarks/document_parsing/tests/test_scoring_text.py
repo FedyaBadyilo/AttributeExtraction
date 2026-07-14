@@ -52,6 +52,12 @@ def test_token_f1_is_multiset_bag_of_words() -> None:
     assert scores.token_f1 == pytest.approx(2 / 3)
 
 
+def test_wer_above_one_clamps_to_zero() -> None:
+    scores = score_text("one two three four five six", "one")
+
+    assert scores.wer == 0.0
+
+
 def test_table_multiline_is_flattened_for_text_metrics() -> None:
     pred = "| 0 | key | line 1 line 2 |\n| --- | --- | --- |"
     gt = "| key | line 1<br>line 2 |"

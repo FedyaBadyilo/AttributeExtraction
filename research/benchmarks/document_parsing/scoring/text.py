@@ -27,6 +27,10 @@ def _multiset_token_scores(pred_text: str, gt_text: str) -> tuple[float, float, 
     return precision, recall, f1
 
 
+def _accuracy_from_error_rate(error_rate: float) -> float:
+    return max(0.0, 1.0 - error_rate)
+
+
 def score_text(pred_markdown: str, gt_markdown: str) -> TextScores:
     """Score all visible Markdown text, including table cells, in reading order."""
     canonical_pred, canonical_gt = canonicalize_pair(pred_markdown, gt_markdown)
@@ -34,8 +38,8 @@ def score_text(pred_markdown: str, gt_markdown: str) -> TextScores:
     gt_text = markdown_to_plain_text(canonical_gt)
     precision, recall, f1 = _multiset_token_scores(pred_text, gt_text)
     return TextScores(
-        cer=1.0 - float(jiwer.cer(gt_text, pred_text)),
-        wer=1.0 - float(jiwer.wer(gt_text, pred_text)),
+        cer=_accuracy_from_error_rate(float(jiwer.cer(gt_text, pred_text))),
+        wer=_accuracy_from_error_rate(float(jiwer.wer(gt_text, pred_text))),
         token_precision=precision,
         token_recall=recall,
         token_f1=f1,
