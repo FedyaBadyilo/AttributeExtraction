@@ -16,6 +16,11 @@ def _merged_ref(row: int, col: int) -> str:
     return f"<!-- merged r={row} c={col} -->"
 
 
+def _escape_pipe_cell(text: str) -> str:
+    """Escape cell text for benchmark pipe-Markdown (matches canonicalize render)."""
+    return text.replace("\\", "\\\\").replace("|", "\\|")
+
+
 def _cell_dicts_to_markdown(
     rows: list[list[dict[str, Any]]],
     fill_mark: str = "",
@@ -55,14 +60,17 @@ def _cell_dicts_to_markdown(
                         grid[r][c] = {"type": "filled", "value": filled_value}
             col_pos += cell["colspan"]
 
+    def _render_row(cells: list[str]) -> str:
+        return "| " + " | ".join(_escape_pipe_cell(cell) for cell in cells) + " |"
+
     lines: list[str] = []
     if grid:
         headers = ["0"] + [c["value"] for c in grid[0]]
-        lines.append("| " + " | ".join(headers) + " |")
-        lines.append("| " + " | ".join(["---"] * len(headers)) + " |")
+        lines.append(_render_row(headers))
+        lines.append(_render_row(["---"] * len(headers)))
         for row_idx, row in enumerate(grid[1:], start=1):
             cells = [str(row_idx)] + [c["value"] or fill_mark for c in row]
-            lines.append("| " + " | ".join(cells) + " |")
+            lines.append(_render_row(cells))
     return "\n".join(lines)
 
 

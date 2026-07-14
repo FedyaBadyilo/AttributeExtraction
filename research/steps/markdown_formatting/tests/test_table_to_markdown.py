@@ -5,6 +5,8 @@ from dedoc.api.schema.line_with_meta import LineWithMeta
 from dedoc.api.schema.table import Table
 from dedoc.api.schema.table_metadata import TableMetadata
 
+from research.benchmarks.document_parsing.canonicalize.markdown import parse_pipe_tables
+
 from research.steps.markdown_formatting.domain.tables.table_to_markdown import (
     dedoc_table_to_markdown,
 )
@@ -67,6 +69,23 @@ def test_dedoc_table_to_markdown_skips_invisible_cells() -> None:
     assert lines[0].startswith("| 0 | A |")
     assert "dup" not in md
     assert "| 1 | b | c |" in md
+
+
+def test_dedoc_table_to_markdown_escapes_pipe_and_backslash_in_cells() -> None:
+    table = _table(
+        [
+            [_cell("name"), _cell("range"), _cell("path")],
+            [_cell("item"), _cell("24270 | 32270"), _cell(r"C:\docs")],
+        ]
+    )
+    md = dedoc_table_to_markdown(table)
+
+    assert r"24270 \| 32270" in md
+    assert r"C:\\docs" in md
+    table_parsed = parse_pipe_tables(md)[0]
+    assert all(len(row) == table_parsed.column_count for row in table_parsed.rows)
+    assert table_parsed.rows[1][2] == "24270 | 32270"
+    assert table_parsed.rows[1][3] == r"C:\docs"
 
 
 def test_dedoc_table_to_markdown_uses_merged_ref_for_long_text() -> None:
