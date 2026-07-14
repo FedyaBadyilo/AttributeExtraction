@@ -9,15 +9,10 @@ from research.benchmarks.document_parsing.canonicalize import (
     CANONICALIZATION_VERSION,
 )
 from research.benchmarks.document_parsing.scoring import METRIC_CONTRACT_VERSION
+from research.steps.ocr.domain.dedoc_parameters import DEDOC_SCALAR_PARAMETERS
 
 _DEDOC_OPTIONS = {
-    "dedoc.pdf_with_text_layer": "tabby",
-    "dedoc.document_type": "other",
-    "dedoc.structure_type": "tree",
-    "dedoc.need_pdf_table_analysis": "True",
-    "dedoc.need_gost_frame_analysis": "True",
-    "dedoc.need_header_footer_analysis": "True",
-    "dedoc.with_attachments": "True",
+    f"dedoc.{key}": value for key, value in DEDOC_SCALAR_PARAMETERS.items()
 }
 
 

@@ -26,21 +26,13 @@ from dedoc.structure_extractors.structure_extractor_composition import (
     StructureExtractorComposition,
 )
 
+from research.steps.ocr.domain.dedoc_parameters import DEDOC_SCALAR_PARAMETERS
 from research.steps.ocr.domain.extractor import PostProcessedStructureExtractor
 from research.steps.ocr.domain.linker import get_tabby_reader_with_table_aware_linker
 from research.steps.ocr.domain.patterns import PATTERNS_LIST
 from research.steps.ocr.domain.tree_constructor import CustomTreeConstructor
 
-_DEDOC_PARAMETERS = {
-    "pdf_with_text_layer": "tabby",
-    "document_type": "other",
-    "structure_type": "tree",
-    "need_pdf_table_analysis": "True",
-    "need_gost_frame_analysis": "True",
-    "need_header_footer_analysis": "True",
-    "with_attachments": "True",
-    "patterns": PATTERNS_LIST,
-}
+_DEDOC_PARAMETERS = {**DEDOC_SCALAR_PARAMETERS, "patterns": PATTERNS_LIST}
 
 
 def _build_dedoc_manager(pipeline_config: dict[str, Any]) -> DedocManager:
