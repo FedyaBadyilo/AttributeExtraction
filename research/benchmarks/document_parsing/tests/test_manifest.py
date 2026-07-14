@@ -27,6 +27,7 @@ def _write_case_files(root: Path, name: str, *, reference: bytes = b"reference")
         "data_source": "synthetic",
         "doc_type": "test",
         "technical_tags": ["offline"],
+        "purpose": f"offline fixture {name}",
         "source": {
             "path": source.relative_to(root).as_posix(),
             "page_ranges": [{"start": 1, "end": 2}],

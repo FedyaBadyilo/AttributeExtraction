@@ -117,6 +117,7 @@ def _score_into_snapshot(
                     data_source=case.data_source,
                     doc_type=case.doc_type,
                     technical_tags=case.technical_tags,
+                    purpose=case.purpose,
                     scores=scores,
                     artifacts=CaseArtifactPaths(
                         gt=_relative(canonical_gt_path, staging_dir),

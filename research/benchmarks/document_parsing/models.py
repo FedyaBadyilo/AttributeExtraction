@@ -76,6 +76,7 @@ class BenchmarkCase(_StrictModel):
     data_source: str = Field(min_length=1)
     doc_type: str = Field(min_length=1)
     technical_tags: list[str]
+    purpose: str = Field(min_length=1)
     source: SourceDocument
     transformations: list[RenderScanTransformation]
     input: BenchmarkInput

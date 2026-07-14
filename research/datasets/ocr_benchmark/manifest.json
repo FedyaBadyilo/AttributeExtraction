@@ -8,6 +8,7 @@
       "technical_tags": [
         "born_digital_good"
       ],
+      "purpose": "Базовый born-digital контроль: читаемый text layer, обычная страница ТУ.",
       "source": {
         "path": "data.local/input_data_raw/1062860_ИТЦЯ 463439 114-01 ТУ.pdf",
         "page_ranges": [
@@ -32,6 +33,7 @@
         "image_only_scan",
         "dense_table"
       ],
+      "purpose": "Синтетический image-only scan плотной таблицы испытаний (GT из text layer → render_scan).",
       "source": {
         "path": "data.local/input_data_raw/1062860_ИТЦЯ 463439 114-01 ТУ.pdf",
         "page_ranges": [
@@ -63,6 +65,7 @@
         "dense_table",
         "image_only_scan"
       ],
+      "purpose": "Дополнение/ревизия: сравнительная таблица «Имеется / Должно быть» как синтетический scan.",
       "source": {
         "path": "data.local/input_data_ukidim/pdf/Дополнение №1 к ПА.0117ТЗ.pdf",
         "page_ranges": [
@@ -94,6 +97,7 @@
         "table_across_pages",
         "born_digital_good"
       ],
+      "purpose": "Born-digital заказная спецификация: плотная таблица across pages с длинными ячейками.",
       "source": {
         "path": "data.local/input_data_raw/2310162_KUR.0130.00USV.0.AT.PA0001.S0001.pdf",
         "page_ranges": [
@@ -118,6 +122,7 @@
         "multi_column",
         "images_and_diagrams"
       ],
+      "purpose": "Каталожный multi-column layout с фото/схемами; текст на рисунках в GT не включать.",
       "source": {
         "path": "data.local/input_data_raw/760506_Katalog_Belimo.pdf",
         "page_ranges": [

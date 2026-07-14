@@ -23,6 +23,7 @@ def _manifest() -> BenchmarkManifest:
                     "data_source": "synthetic",
                     "doc_type": "test",
                     "technical_tags": [],
+                    "purpose": "offline artifacts fixture",
                     "source": {
                         "path": "source.pdf",
                         "page_ranges": [{"start": 1, "end": 1}],

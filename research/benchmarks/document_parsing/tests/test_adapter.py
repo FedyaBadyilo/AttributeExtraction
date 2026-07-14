@@ -32,6 +32,7 @@ def _snapshot(tmp_path: Path) -> Path:
                     "data_source": "synthetic",
                     "doc_type": "test",
                     "technical_tags": ["offline"],
+                    "purpose": "offline adapter fixture",
                     "source": {
                         "path": "source.pdf",
                         "page_ranges": [{"start": 1, "end": 1}],
@@ -88,6 +89,7 @@ def test_adapter_scores_snapshot_and_materializes_minimal_artifacts(
     ]
     assert rows[0]["case_id"] == "case-a"
     assert rows[0]["technical_tags"] == ["offline"]
+    assert rows[0]["purpose"] == "offline adapter fixture"
     assert rows[0]["artifacts"]["pred_raw"] is None
 
 

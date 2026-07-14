@@ -26,6 +26,7 @@ class CaseEvalRecord(_StrictModel):
     data_source: str
     doc_type: str
     technical_tags: list[str]
+    purpose: str
     status: Literal["ok"] = "ok"
     scores: DocumentScores
     artifacts: CaseArtifactPaths
