@@ -138,6 +138,202 @@
         "sha256": "71d0f041ac71e741cbed046524aaa82a3e7bdc76f17022080fd0d98108f7c016"
       },
       "reference_path": "research/datasets/ocr_benchmark/markdown_reference/catalog-belimo-p020.md"
+    },
+    {
+      "case_id": "tu-broken-text-layer-7459-2240-p005",
+      "data_source": "ukidim",
+      "doc_type": "tu_tz",
+      "technical_tags": [
+        "broken_text_layer"
+      ],
+      "purpose": "Непустой text layer = Unicode-мусор; проверить, что reader не принимает мусор за текст.",
+      "source": {
+        "path": "data.local/input_data_ukidim/pdf/7459.2240.000.00.000 ТЗ.pdf",
+        "page_ranges": [
+          {
+            "start": 5,
+            "end": 5
+          }
+        ]
+      },
+      "transformations": [],
+      "input": {
+        "path": "data.local/benchmark-input/tu-broken-text-layer-7459-2240-p005.pdf",
+        "sha256": "7f53e175f62126ac6b772ffded2173fa7ecb90980df5978af246843bc051c4dc"
+      },
+      "reference_path": "research/datasets/ocr_benchmark/markdown_reference/tu-broken-text-layer-7459-2240-p005.md"
+    },
+    {
+      "case_id": "tu-broken-tounicode-2205987-p005",
+      "data_source": "nsi",
+      "doc_type": "tu_tz",
+      "technical_tags": [
+        "broken_tounicode"
+      ],
+      "purpose": "Систематическая подмена кириллицы латиноподобным ToUnicode (`TnrroBoe…`).",
+      "source": {
+        "path": "data.local/input_data_raw/2205987_ТУ 3742-011-62603588-2010.pdf",
+        "page_ranges": [
+          {
+            "start": 5,
+            "end": 5
+          }
+        ]
+      },
+      "transformations": [],
+      "input": {
+        "path": "data.local/benchmark-input/tu-broken-tounicode-2205987-p005.pdf",
+        "sha256": "28449116ac5f68f06e7f109a8e5d5b836341675a7b74dd4711237a72d4e8fae7"
+      },
+      "reference_path": "research/datasets/ocr_benchmark/markdown_reference/tu-broken-tounicode-2205987-p005.md"
+    },
+    {
+      "case_id": "standard-gost-2195773-p006",
+      "data_source": "nsi",
+      "doc_type": "standard",
+      "technical_tags": [
+        "image_only_scan",
+        "rotated_page",
+        "dense_table"
+      ],
+      "purpose": "Portrait-скан ГОСТ, таблица напечатана боком внутри страницы (не PDF `/Rotate`).",
+      "source": {
+        "path": "data.local/input_data_raw/2195773_ГОСТ 21424-93 муфты.pdf",
+        "page_ranges": [
+          {
+            "start": 6,
+            "end": 6
+          }
+        ]
+      },
+      "transformations": [],
+      "input": {
+        "path": "data.local/benchmark-input/standard-gost-2195773-p006.pdf",
+        "sha256": "fb20de27950dceb8719faaf8b37f7f36f3eb1d1c9d8720ebb0c0a566c1787d28"
+      },
+      "reference_path": "research/datasets/ocr_benchmark/markdown_reference/standard-gost-2195773-p006.md"
+    },
+    {
+      "case_id": "web-krylak-partition",
+      "data_source": "nsi",
+      "doc_type": "web_page_screenshot",
+      "technical_tags": [
+        "image_only_scan"
+      ],
+      "purpose": "Screenshot карточки товара с сайта; для reader это image-only PDF.",
+      "source": {
+        "path": "data.local/input_data_raw/2224778_Крилак  Перегородка.png",
+        "page_ranges": [
+          {
+            "start": 1,
+            "end": 1
+          }
+        ]
+      },
+      "transformations": [],
+      "input": {
+        "path": "data.local/benchmark-input/web-krylak-partition.pdf",
+        "sha256": "3620661ba2c55a26d256ee36055d1a3a99cc5e0ca052c310a36ca28bbb207a5f"
+      },
+      "reference_path": "research/datasets/ocr_benchmark/markdown_reference/web-krylak-partition.md"
+    },
+    {
+      "case_id": "tu-sparse-scan-polyar-p005",
+      "data_source": "ukidim",
+      "doc_type": "tu_tz",
+      "technical_tags": [
+        "sparse_page",
+        "image_only_scan"
+      ],
+      "purpose": "Нативный image-only с малым текстом и большим белым полем.",
+      "source": {
+        "path": "data.local/input_data_ukidim/pdf/ПОЛЯР.АП.В-046.00.00.000 ТЗ.pdf",
+        "page_ranges": [
+          {
+            "start": 5,
+            "end": 5
+          }
+        ]
+      },
+      "transformations": [],
+      "input": {
+        "path": "data.local/benchmark-input/tu-sparse-scan-polyar-p005.pdf",
+        "sha256": "4a5f1705ce80ecc34d3909cbad16b7faf84ac4ac21ab91fdf7a47f3080f7e6d6"
+      },
+      "reference_path": "research/datasets/ocr_benchmark/markdown_reference/tu-sparse-scan-polyar-p005.md"
+    },
+    {
+      "case_id": "tu-handwritten-2209255-p001",
+      "data_source": "nsi",
+      "doc_type": "tu_tz",
+      "technical_tags": [
+        "handwritten_marks",
+        "image_only_scan"
+      ],
+      "purpose": "Титул с рукописными подписями/датами вне штампа поверх печати.",
+      "source": {
+        "path": "data.local/input_data_raw/2209255_ТУ стенды СЭМ.pdf",
+        "page_ranges": [
+          {
+            "start": 1,
+            "end": 1
+          }
+        ]
+      },
+      "transformations": [],
+      "input": {
+        "path": "data.local/benchmark-input/tu-handwritten-2209255-p001.pdf",
+        "sha256": "a8db9166c42ada9f0269de6304a52a5aff08335d26b00426fe25fb150b63acaa"
+      },
+      "reference_path": "research/datasets/ocr_benchmark/markdown_reference/tu-handwritten-2209255-p001.md"
+    },
+    {
+      "case_id": "extract-purpose-2208215-p004",
+      "data_source": "nsi",
+      "doc_type": "tu_tz",
+      "technical_tags": [
+        "born_digital_good"
+      ],
+      "purpose": "Вводная часть ТУ — назначение/область применения с DN, Pp, классами в prose.",
+      "source": {
+        "path": "data.local/input_data_raw/2208215_ТУ 3742-012-62603588-2010.pdf",
+        "page_ranges": [
+          {
+            "start": 4,
+            "end": 4
+          }
+        ]
+      },
+      "transformations": [],
+      "input": {
+        "path": "data.local/benchmark-input/extract-purpose-2208215-p004.pdf",
+        "sha256": "a53ddc11c7e867602d0c0540f9575f49b9ef661e74823a370f262a47acbf9982"
+      },
+      "reference_path": "research/datasets/ocr_benchmark/markdown_reference/extract-purpose-2208215-p004.md"
+    },
+    {
+      "case_id": "extract-completeness-2208215-p013",
+      "data_source": "nsi",
+      "doc_type": "tu_tz",
+      "technical_tags": [
+        "born_digital_good"
+      ],
+      "purpose": "§1.6 Комплектность — нумерованный перечень поставки и документации.",
+      "source": {
+        "path": "data.local/input_data_raw/2208215_ТУ 3742-012-62603588-2010.pdf",
+        "page_ranges": [
+          {
+            "start": 13,
+            "end": 13
+          }
+        ]
+      },
+      "transformations": [],
+      "input": {
+        "path": "data.local/benchmark-input/extract-completeness-2208215-p013.pdf",
+        "sha256": "6b84b13dc1c0a62840597b0452f462f7660ba3bdbbf93880e687d4fcd31eeed0"
+      },
+      "reference_path": "research/datasets/ocr_benchmark/markdown_reference/extract-completeness-2208215-p013.md"
     }
   ]
 }
