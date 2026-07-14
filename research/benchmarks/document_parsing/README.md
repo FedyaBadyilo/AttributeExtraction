@@ -1,50 +1,51 @@
-# Document parsing benchmark
+# Бенчмарк document parsing
 
-Cross-step benchmark for document-to-Markdown pipelines. Version 1 runs the
-current dedoc OCR and `markdown_formatting` chain. Scoring only consumes
-predicted and reference Markdown; it does not depend on dedoc models.
+Сквозной бенчмарк для пайплайнов document-to-Markdown. Версия 1 запускает
+текущую цепочку dedoc OCR и `markdown_formatting`. Скоринг потребляет только
+предсказанный и эталонный Markdown; от моделей dedoc не зависит.
 
-## Dataset
+## Датасет
 
-The default dataset is
-`research/datasets/ocr_benchmark/manifest.json`. Manifest paths are relative to
-the repository root. Preflight validation checks the schema, unique cases and
-source selections, referenced files, and input SHA-256 values before OCR starts.
+Датасет по умолчанию —
+`research/datasets/ocr_benchmark/manifest.json`. Пути в манифесте заданы
+относительно корня репозитория. Preflight-валидация перед запуском OCR
+проверяет схему, уникальность кейсов и выборок источников, наличие файлов и
+SHA-256 входов.
 
-Prepared benchmark inputs are required. Version 1 does not rebuild files from
-the descriptive `transformations` field.
+Нужны заранее подготовленные входы бенчмарка.
 
-## Latest-run output
+## Артефакты последнего прогона
 
-Only the latest successful benchmark run is kept under
-`research/benchmarks/document_parsing/output/`:
+Под `research/benchmarks/document_parsing/output/` хранится только последний
+успешный прогон:
 
 ```text
 manifest.snapshot.json
 dataset.digest
-cases.jsonl                         # added by eval
+cases.jsonl                         # добавляется eval
 cases/<case_id>/
-  gt.md                           # exact reference snapshot
-  gt.canonical.md                 # added by eval
+  gt.md                           # точный снимок эталона
+  gt.canonical.md                 # добавляется eval
   pred.raw.md
-  pred.canonical.md                # added by eval
+  pred.canonical.md                # добавляется eval
   intermediates/
     ocr.json
     formatted.json
 ```
 
-A rebuild is staged outside the output directory and published only after all
-cases succeed. On failure, no partial run replaces the last successful output.
+Пересборка стейджится вне output-директории и публикуется только после
+успешного прохождения всех кейсов. При ошибке частичный прогон не заменяет
+последний успешный output.
 
-## Commands
+## Команды
 
-Rebuild benchmark artifacts without MLflow:
+Пересобрать артефакты бенчмарка без MLflow:
 
 ```bash
 python -m research.benchmarks.document_parsing.run
 ```
 
-Rebuild, score, and log a new MLflow run:
+Пересобрать, посчитать метрики и залогировать новый MLflow run:
 
 ```bash
 python -m research.benchmarks.document_parsing.eval.run \
@@ -53,7 +54,7 @@ python -m research.benchmarks.document_parsing.eval.run \
   --name document-parsing-dedoc
 ```
 
-Re-score the existing output without OCR:
+Пересчитать метрики по существующему output без OCR:
 
 ```bash
 python -m research.benchmarks.document_parsing.eval.run \
@@ -62,45 +63,115 @@ python -m research.benchmarks.document_parsing.eval.run \
   --name document-parsing-dedoc-reuse
 ```
 
-## Metrics
+## Метрики
 
-All dataset metrics are macro means over cases. There is no combined headline
-score and no precomputed slice aggregation.
+Все метрики по датасету — macro mean по кейсам. Нет сводного headline-score
+и нет предрасчёта агрегации по срезам.
 
-- CER and WER on normalized plain text;
-- multiset Token F1;
-- positional TEDS and TEDS-S for tables;
-- structural counts;
-- ordered heading-sequence F1;
-- structure-only Markdown AST similarity.
+Скоринг всегда идёт по **каноническому Markdown** (`gt.canonical.md` /
+`pred.canonical.md`): Unicode NFKC, `ё`→`е`, снятие inline-форматирования,
+детерминированные pipe-таблицы, раскрытие merged cells и прочая
+backend-neutral нормализация из `canonicalize/markdown.py`. Метрики поэтому
+измеряют содержимое и структуру после удаления шума оформления, а не сырой
+вывод модели.
 
-The table score uses a zero-valued slot for each missing or extra table and
-averages over `max(pred_table_count, gt_table_count)`.
+Per-case скоры лежат в `cases.jsonl`; в MLflow логируются macro mean ниже.
+
+### Текстовый слой (`cer`, `wer`, `token_f1`)
+
+Видимый текст схлопывается в порядке чтения: заголовки, пункты списков,
+абзацы и **каждая ячейка таблицы** превращаются в одну нормализованную
+plain-text строку.
+
+
+| Метрика    | Шкала                     | Что измеряет                                                             | Как читать                                                                                                                                                  |
+| ---------- | ------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cer`      | 0 = идеально, выше = хуже | Редакционное расстояние на уровне символов (вставка / удаление / замена) | Чувствительна к OCR-опечаткам, пропущенным символам и мелким расхождениям в написании. Падение на 0.01 часто означает несколько неверных символов на сотню. |
+| `wer`      | 0 = идеально, выше = хуже | Редакционное расстояние на уровне слов                                   | Сильнее штрафует целиком пропущенные или галлюцинированные слова, чем `cer`. Полезна, когда OCR переставляет или теряет токены.                             |
+| `token_f1` | 0–1, выше = лучше         | Пересечение мультимножеств токенов по пробелам                           | Bag-of-words покрытие лексики без учёта порядка. Высокий `token_f1` при плохих `cer`/`wer` обычно значит, что нужные слова есть, но перепутаны или склеены. |
+
+
+`token_f1` игнорирует порядок токенов и учитывает дубликаты — это сигнал
+**покрытия**, а не читаемости. Для экспериментов, ориентированных на
+extraction, кейс с низким `token_f1` скорее всего теряет значения, даже если
+layout-метрики выглядят нормально.
+
+### Таблицы (`teds`, `teds_s`)
+
+Таблицы сопоставляются **позиционно**: первая предсказанная с первой
+эталонной, вторая со второй и т.д. Каждый слот оценивается TEDS по HTML,
+сконвертированному из pipe Markdown.
+
+
+| Метрика  | Шкала             | Что измеряет                               | Как читать                                                                                                                 |
+| -------- | ----------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `teds`   | 0–1, выше = лучше | Текст ячеек **и** дерево структуры таблицы | Основной сигнал качества таблиц: неверные заголовки, сдвинутые колонки и плохой текст в ячейках снижают score.             |
+| `teds_s` | 0–1, выше = лучше | Только структура (строки, колонки, span)   | Отделяет ошибки вёрстки от OCR-ошибок внутри ячеек. `teds_s` ≫ `teds` → структура в основном верна, текст в ячейках — нет. |
+
+
+Если на одной стороне таблиц больше, чем на другой, каждый пропущенный или
+лишний слот считается за **0**, а score по документу усредняется по
+`max(pred_table_count, gt_table_count)`. Одна галлюцинированная или потерянная
+таблица тянет весь кейс вниз, даже если остальные таблицы идеальны. Документы
+без таблиц по соглашению получают 1.0.
+
+### Структура документа
+
+Структурные метрики симметрично парсят канонический Markdown и намеренно
+игнорируют большую часть inline-текста, кроме нормализованных заголовков.
+
+
+| Метрика                        | Шкала             | Что измеряет                                        | Как читать                                                                                                                                                                                                                                            |
+| ------------------------------ | ----------------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `structural_counts_similarity` | 0–1, выше = лучше | Насколько предсказанные счётчики близки к эталонным | Среднее восьми отношений `min(pred, gt) / max(pred, gt)`: уровни заголовков H1–H6, число table-block и суммарное число data-row. Ловит пропущенные разделы, лишние таблицы и дрейф уровней заголовков.                                                |
+| `heading_sequence_f1`          | 0–1, выше = лучше | Упорядоченный outline заголовков                    | Последовательность кортежей `(level, normalized title)` сравнивается через LCS; precision/recall/F1 выводятся из наибольшей общей подпоследовательности. Штрафует перестановку, переименование или пропуск заголовков, даже когда счётчики совпадают. |
+| `ast_structure_similarity`     | 0–1, выше = лучше | Дерево блоков документа                             | APTED-similarity по structure-only AST: заголовки, абзацы, списки и скелеты таблиц (без текста ячеек). Учитывает вложенность и порядок блоков шире, чем одни заголовки.                                                                               |
+
+
+`heading_sequence_f1` и `ast_structure_similarity` отвечают на разные вопросы.
+Heading F1 смотрит на **подписи outline и их порядок**. AST similarity — на
+**смесь и вложенность типов блоков** (например, список vs абзац под одним
+заголовком). Пайплайн может сохранить правильные заголовки, но проиграть по
+AST, превратив списки в абзацы или поставив таблицы не в тот раздел.
+
+### Какую метрику смотреть в эксперименте
+
+Сводный score намеренно не вводится. Берите метрику под гипотезу:
+
+- качество OCR / транскрипции → `cer`, `wer`, `token_f1`
+- извлечение таблиц для поиска атрибутов → `teds`; если подозреваете layout,
+сравнивайте с `teds_s`
+- секционирование, chunking или навигация → `heading_sequence_f1`,
+`structural_counts_similarity`
+- общая форма Markdown (списки, абзацы, размещение таблиц) →
+`ast_structure_similarity`
+
+Поскольку агрегация — macro mean по кейсам, один катастрофический outlier двигает run-level число так же, как множество мелких регрессий. Для интерпретации нужно смотреть per-case строки в `cases.jsonl` и резать позже по лейблам манифеста (`doc_type`, `technical_tags` и т.д.).
 
 ## MLflow
 
-Experiment: `nsi-attribute-extraction-ocr`.
+Эксперимент: `nsi-attribute-extraction-ocr`.
 
-The run logs overall metrics and the versions/digests needed to identify the
-pipeline, dataset, and scoring contract. Its minimal error-analysis snapshot
-contains the manifest, `cases.jsonl`, canonical pred/GT Markdown, and current
-dedoc intermediates. Slices can be calculated later from per-case labels and
-metrics.
+Run логирует сводные метрики и версии/digest, нужные для идентификации
+пайплайна, датасета и scoring contract. Минимальный error-analysis snapshot
+содержит манифест, `cases.jsonl`, canonical pred/GT Markdown и текущие dedoc
+intermediates. Срезы можно посчитать позже по per-case лейблам и метрикам.
 
-Metric dependencies are pinned in `requirements.research.txt`: JiWER for
-CER/WER, `table-recognition-metric` for TEDS/TEDS-S, and APTED for the
-structure-only Markdown tree score.
+Зависимости метрик зафиксированы в `requirements.research.txt`: JiWER для
+CER/WER, `table-recognition-metric` для TEDS/TEDS-S и APTED для structure-only
+Markdown tree score.
 
-## Tests
+## Тесты
 
-Offline benchmark tests:
+Офлайн-тесты бенчмарка:
 
 ```bash
 pytest research/benchmarks/document_parsing/tests
 ```
 
-Regression tests for reused steps:
+Регрессионные тесты переиспользуемых шагов:
 
 ```bash
 pytest research/steps/ocr/tests research/steps/markdown_formatting/tests
 ```
+
