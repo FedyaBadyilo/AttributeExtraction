@@ -50,6 +50,9 @@ if __name__ == "__main__":
     run_eval_cli(adapter_cls=StepNameEvalAdapter)
 ```
 
+Step-specific CLI flags: pass `configure_parser` and `adapter_kwargs_from_args` to
+`run_eval_cli`. Those kwargs are forwarded to `adapter_cls(**adapter_kwargs)`.
+
 ## Run
 
 From repository root:
@@ -62,7 +65,7 @@ Arguments:
 
 - `--source` — opaque input passed to the adapter
 - `--name` — MLflow run name
-
+- optional step-specific flags via `configure_parser`
 ## MLflow artifacts
 
 | `artifacts[key]` value | Behavior |
