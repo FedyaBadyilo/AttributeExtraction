@@ -54,6 +54,8 @@ research/steps/*/output/*
 !research/steps/*/output/.gitkeep
 research/benchmarks/*/output/*
 !research/benchmarks/*/output/.gitkeep
+research/benchmarks/*/.output.staging-*/
+research/benchmarks/*/.output.previous-*/
 
 # local
 data.local/
