@@ -32,6 +32,15 @@ from research.steps.extraction.eval.models import EvalSummary, SlotKey, StringJu
 from research.steps.extraction.eval.params import pipeline_params_from_config
 from research.steps.extraction.eval.rows import build_eval_rows
 
+_UNIT_MATCHING_DISABLED_NOTE = (
+    "Unit matching is disabled. Enable with --unit-matching when "
+    "ground_truth.jsonl rows include an explicit unit field."
+)
+_UNIT_MATCHING_ENABLED_NOTE = (
+    "Unit matching enabled only for attributes with units: when both values are "
+    "non-null, gt_unit must be set and is compared to pred_unit (casefold exact)."
+)
+
 
 class ExtractionEvalAdapter(BaseEvalAdapter):
     target = "nsi-attribute-extraction"
@@ -41,9 +50,11 @@ class ExtractionEvalAdapter(BaseEvalAdapter):
         *,
         string_judge: StringJudge | None = None,
         use_default_string_judge: bool = True,
+        unit_matching_enabled: bool = False,
     ) -> None:
         self._string_judge = string_judge
         self._use_default_string_judge = use_default_string_judge
+        self._unit_matching_enabled = unit_matching_enabled
 
     def _resolve_string_verdicts(
         self,
@@ -82,6 +93,12 @@ class ExtractionEvalAdapter(BaseEvalAdapter):
         examples = load_examples_manifest()
         universe = build_eval_universe(examples, load_class_attribute_sets())
         ground_truth_rows = load_ground_truth()
+        if self._unit_matching_enabled and ground_truth_rows:
+            if not any("unit" in row for row in ground_truth_rows):
+                raise ValueError(
+                    "unit_matching_enabled=True requires ground_truth.jsonl rows "
+                    "with an explicit 'unit' field"
+                )
         gt_index = build_ground_truth_index(ground_truth_rows)
         eos_ids = sorted({slot.eos_id for slot in universe})
         predictions_by_eos = load_predictions_for_universe(source_dir, eos_ids)
@@ -107,10 +124,17 @@ class ExtractionEvalAdapter(BaseEvalAdapter):
             gt_index=gt_index,
             predictions_by_eos=predictions_by_eos,
             string_verdicts=string_verdicts or None,
+            unit_matching_enabled=self._unit_matching_enabled,
         )
 
         metrics = compute_metrics(rows)
         summary = EvalSummary(
+            unit_matching_enabled=self._unit_matching_enabled,
+            unit_matching_note=(
+                _UNIT_MATCHING_ENABLED_NOTE
+                if self._unit_matching_enabled
+                else _UNIT_MATCHING_DISABLED_NOTE
+            ),
             string_judge_enabled=self._use_default_string_judge or self._string_judge is not None,
             string_judge_call_count=string_judge_call_count,
             source=str(source_dir),

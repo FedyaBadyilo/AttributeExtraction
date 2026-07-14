@@ -20,6 +20,7 @@ def build_eval_rows(
     gt_index: dict[SlotKey, GroundTruthSlot],
     predictions_by_eos: dict[int, dict[str, PredictionSlot]],
     string_verdicts: dict[SlotKey, bool] | None = None,
+    unit_matching_enabled: bool = False,
 ) -> list[EvalRow]:
     rows: list[EvalRow] = []
     string_verdicts = string_verdicts or {}
@@ -44,6 +45,10 @@ def build_eval_rows(
             pred_value=pred.value,
             attr_type=slot.attr_type,
             string_judge_verdict=string_judge_verdict,
+            gt_unit=gt.unit,
+            pred_unit=pred.unit,
+            unit_matching_enabled=unit_matching_enabled,
+            has_unit=slot.has_unit,
         )
         base_label = label_for_case(gt.value, pred.value, match.is_match)
         conf_label = confidence_label(pred.high_confidence)
@@ -55,6 +60,7 @@ def build_eval_rows(
                 attr_name=slot.attr_name,
                 attr_type=slot.attr_type,
                 gt_value=gt.value,
+                gt_unit=gt.unit,
                 pred_value=pred.value,
                 pred_unit=pred.unit,
                 raw_quote=pred.raw_quote,

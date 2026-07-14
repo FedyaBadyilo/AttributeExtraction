@@ -103,68 +103,131 @@ def _matches_enum_list(gt_value: Any, pred_value: Any) -> bool:
     return {str(item) for item in gt_items} == {str(item) for item in pred_items}
 
 
+def _matches_unit(gt_unit: str | None, pred_unit: str | None) -> bool:
+    if gt_unit is None or pred_unit is None:
+        return False
+    return _normalize_string(gt_unit).casefold() == _normalize_string(pred_unit).casefold()
+
+
+def _with_unit_match(
+    *,
+    value_match: bool,
+    match_method: str,
+    apply_unit_matching: bool,
+    gt_unit: str | None,
+    pred_unit: str | None,
+    string_judge_used: bool = False,
+) -> MatchResult:
+    if not apply_unit_matching:
+        return MatchResult(
+            value_match=value_match,
+            is_match=value_match,
+            match_method=match_method,
+            string_judge_used=string_judge_used,
+        )
+    unit_match = _matches_unit(gt_unit, pred_unit)
+    return MatchResult(
+        value_match=value_match,
+        unit_match=unit_match,
+        is_match=value_match and unit_match,
+        match_method=match_method,
+        string_judge_used=string_judge_used,
+    )
+
+
 def match_values(
     *,
     gt_value: Any,
     pred_value: Any,
     attr_type: AttrType,
     string_judge_verdict: bool | None = None,
+    gt_unit: str | None = None,
+    pred_unit: str | None = None,
+    unit_matching_enabled: bool = False,
+    has_unit: bool = False,
 ) -> MatchResult:
+    apply_unit_matching = unit_matching_enabled and has_unit
+
     if gt_value is None and pred_value is None:
         return MatchResult(value_match=True, is_match=True, match_method="both_null")
     if gt_value is None or pred_value is None:
         return MatchResult(value_match=False, is_match=False, match_method="one_null")
 
+    if apply_unit_matching and gt_unit is None:
+        raise ValueError(
+            "unit_matching_enabled requires a non-null gt_unit when value is non-null "
+            "for an attribute with units"
+        )
+
     if attr_type == AttrType.NUMBER:
-        value_match = _matches_number(gt_value, pred_value)
-        return MatchResult(
-            value_match=value_match,
-            is_match=value_match,
+        return _with_unit_match(
+            value_match=_matches_number(gt_value, pred_value),
             match_method="number_exact",
+            apply_unit_matching=apply_unit_matching,
+            gt_unit=gt_unit,
+            pred_unit=pred_unit,
         )
 
     if attr_type == AttrType.RANGE:
-        value_match = _matches_range(gt_value, pred_value)
-        return MatchResult(
-            value_match=value_match,
-            is_match=value_match,
+        return _with_unit_match(
+            value_match=_matches_range(gt_value, pred_value),
             match_method="range_exact",
+            apply_unit_matching=apply_unit_matching,
+            gt_unit=gt_unit,
+            pred_unit=pred_unit,
         )
 
     if attr_type == AttrType.ENUM:
-        value_match = str(gt_value) == str(pred_value)
-        return MatchResult(
-            value_match=value_match,
-            is_match=value_match,
+        return _with_unit_match(
+            value_match=str(gt_value) == str(pred_value),
             match_method="enum_exact",
+            apply_unit_matching=apply_unit_matching,
+            gt_unit=gt_unit,
+            pred_unit=pred_unit,
         )
 
     if attr_type == AttrType.ENUM_LIST:
-        value_match = _matches_enum_list(gt_value, pred_value)
-        return MatchResult(
-            value_match=value_match,
-            is_match=value_match,
+        return _with_unit_match(
+            value_match=_matches_enum_list(gt_value, pred_value),
             match_method="enum_list_set",
+            apply_unit_matching=apply_unit_matching,
+            gt_unit=gt_unit,
+            pred_unit=pred_unit,
         )
 
     if attr_type == AttrType.BOOL:
-        value_match = gt_value == pred_value
-        return MatchResult(
-            value_match=value_match,
-            is_match=value_match,
+        return _with_unit_match(
+            value_match=gt_value == pred_value,
             match_method="bool_exact",
+            apply_unit_matching=apply_unit_matching,
+            gt_unit=gt_unit,
+            pred_unit=pred_unit,
         )
 
     deterministic_match, method = _matches_string_deterministic(str(gt_value), str(pred_value))
     if deterministic_match:
-        return MatchResult(value_match=True, is_match=True, match_method=method)
+        return _with_unit_match(
+            value_match=True,
+            match_method=method,
+            apply_unit_matching=apply_unit_matching,
+            gt_unit=gt_unit,
+            pred_unit=pred_unit,
+        )
 
     if string_judge_verdict is not None:
-        return MatchResult(
+        return _with_unit_match(
             value_match=string_judge_verdict,
-            is_match=string_judge_verdict,
             match_method="string_llm_judge",
+            apply_unit_matching=apply_unit_matching,
+            gt_unit=gt_unit,
+            pred_unit=pred_unit,
             string_judge_used=True,
         )
 
-    return MatchResult(value_match=False, is_match=False, match_method=method)
+    return _with_unit_match(
+        value_match=False,
+        match_method=method,
+        apply_unit_matching=apply_unit_matching,
+        gt_unit=gt_unit,
+        pred_unit=pred_unit,
+    )

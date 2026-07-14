@@ -62,3 +62,80 @@ def test_string_judge_used_for_complex_string() -> None:
     assert result.is_match
     assert result.string_judge_used
     assert result.match_method == "string_llm_judge"
+
+
+def test_unit_matching_disabled_leaves_unit_match_null() -> None:
+    result = match_values(
+        gt_value=10,
+        pred_value=10,
+        attr_type=AttrType.NUMBER,
+        gt_unit="кг",
+        pred_unit="г",
+        unit_matching_enabled=False,
+        has_unit=True,
+    )
+
+    assert result.is_match
+    assert result.unit_match is None
+
+
+def test_unit_matching_skipped_when_attr_has_no_units() -> None:
+    result = match_values(
+        gt_value=10,
+        pred_value=10,
+        attr_type=AttrType.NUMBER,
+        gt_unit=None,
+        pred_unit="кг",
+        unit_matching_enabled=True,
+        has_unit=False,
+    )
+
+    assert result.is_match
+    assert result.unit_match is None
+
+
+def test_unit_matching_requires_pred_unit_when_gt_unit_set() -> None:
+    match = match_values(
+        gt_value=10,
+        pred_value=10,
+        attr_type=AttrType.NUMBER,
+        gt_unit="кг",
+        pred_unit="кг",
+        unit_matching_enabled=True,
+        has_unit=True,
+    )
+    mismatch = match_values(
+        gt_value=10,
+        pred_value=10,
+        attr_type=AttrType.NUMBER,
+        gt_unit="кг",
+        pred_unit="г",
+        unit_matching_enabled=True,
+        has_unit=True,
+    )
+    missing_pred = match_values(
+        gt_value=10,
+        pred_value=10,
+        attr_type=AttrType.NUMBER,
+        gt_unit="кг",
+        pred_unit=None,
+        unit_matching_enabled=True,
+        has_unit=True,
+    )
+
+    assert match.is_match and match.unit_match is True
+    assert not mismatch.is_match and mismatch.unit_match is False
+    assert not missing_pred.is_match and missing_pred.unit_match is False
+
+
+def test_unit_matching_fails_fast_when_gt_unit_missing_for_unit_attr() -> None:
+    with pytest.raises(ValueError, match="non-null gt_unit"):
+        match_values(
+            gt_value=10,
+            pred_value=10,
+            attr_type=AttrType.NUMBER,
+            gt_unit=None,
+            pred_unit="кг",
+            unit_matching_enabled=True,
+            has_unit=True,
+        )

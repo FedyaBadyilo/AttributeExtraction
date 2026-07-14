@@ -15,14 +15,20 @@ from research.steps.extraction.eval.metrics import compute_metrics
 from research.steps.extraction.eval.rows import build_eval_rows
 
 
-def _raw_attr(attr_id: str, attr_name: str, attr_type: str = "Строка") -> dict:
+def _raw_attr(
+    attr_id: str,
+    attr_name: str,
+    attr_type: str = "Строка",
+    *,
+    units: list[str] | None = None,
+) -> dict:
     return {
         "attr_id": attr_id,
         "attr_name": attr_name,
         "descr": None,
         "attr_type": attr_type,
         "for_extraction": True,
-        "units": None,
+        "units": units,
         "allowed_values": None,
     }
 
@@ -160,3 +166,80 @@ def test_adapter_smoke_without_default_llm(monkeypatch: pytest.MonkeyPatch, tmp_
     assert result.params == {"EXTRACTION.llm_model_key": "base_llm"}
     assert "rows.jsonl" in result.artifacts
     assert "summary.json" in result.artifacts
+
+
+def test_adapter_unit_matching_fails_without_gt_unit_field(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "output"
+    source.mkdir()
+    _write_extraction(source / "1_extraction.json", [{"attribute_id": "a1", "value": "x"}])
+
+    monkeypatch.setattr(
+        "research.steps.extraction.eval.adapter.load_examples_manifest",
+        lambda: [{"eos_id": 1, "class_code": "c1"}],
+    )
+    monkeypatch.setattr(
+        "research.steps.extraction.eval.adapter.load_class_attribute_sets",
+        lambda: {"c1": [_raw_attr("a1", "A1")]},
+    )
+    monkeypatch.setattr(
+        "research.steps.extraction.eval.adapter.load_ground_truth",
+        lambda: [{"gid": 1, "attr_id": "a1", "attr_name": "A1", "value": "x"}],
+    )
+
+    with pytest.raises(ValueError, match="explicit 'unit' field"):
+        ExtractionEvalAdapter(
+            use_default_string_judge=False,
+            unit_matching_enabled=True,
+        ).evaluate(source)
+
+
+def test_adapter_unit_matching_uses_gt_unit(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "output"
+    source.mkdir()
+    _write_extraction(
+        source / "1_extraction.json",
+        [{"attribute_id": "a1", "value": 10, "unit": "г"}],
+    )
+
+    monkeypatch.setattr(
+        "research.steps.extraction.eval.adapter.load_examples_manifest",
+        lambda: [{"eos_id": 1, "class_code": "c1"}],
+    )
+    monkeypatch.setattr(
+        "research.steps.extraction.eval.adapter.load_class_attribute_sets",
+        lambda: {
+            "c1": [
+                _raw_attr(
+                    "a1",
+                    "A1",
+                    attr_type="Вещественное число",
+                    units=["кг", "г"],
+                )
+            ]
+        },
+    )
+    monkeypatch.setattr(
+        "research.steps.extraction.eval.adapter.load_ground_truth",
+        lambda: [{"gid": 1, "attr_id": "a1", "attr_name": "A1", "value": 10, "unit": "кг"}],
+    )
+    monkeypatch.setattr(
+        "research.steps.extraction.eval.adapter.pipeline_params_from_config",
+        lambda: {},
+    )
+    monkeypatch.setattr("research.steps.extraction.eval.adapter.mlflow.log_input", lambda *args, **kwargs: None)
+
+    result = ExtractionEvalAdapter(
+        use_default_string_judge=False,
+        unit_matching_enabled=True,
+    ).evaluate(source)
+
+    assert result.metrics["accuracy"] == 0
+    assert result.metrics["fp2_count"] == 1
+    summary = json.loads(Path(result.artifacts["summary.json"]).read_text(encoding="utf-8"))
+    assert summary["unit_matching_enabled"] is True

@@ -19,6 +19,7 @@ class EvalAttribute(BaseModel):
     attr_id: str
     attr_name: str
     attr_type: AttrType
+    has_unit: bool = False
 
 
 class GroundTruthSlot(BaseModel):
@@ -28,6 +29,7 @@ class GroundTruthSlot(BaseModel):
     attr_id: str
     attr_name: str
     value: Any = None
+    unit: str | None = None
 
 
 class PredictionSlot(BaseModel):
@@ -85,6 +87,7 @@ class EvalRow(BaseModel):
     attr_name: str
     attr_type: AttrType
     gt_value: Any = None
+    gt_unit: str | None = None
     pred_value: Any = None
     pred_unit: str | None = None
     raw_quote: str | None = None
@@ -108,7 +111,8 @@ class EvalSummary(BaseModel):
     unit_matching_enabled: bool = False
     unit_matching_note: str = Field(
         default=(
-            "Unit matching is disabled because current ground_truth.jsonl has no explicit gt_unit."
+            "Unit matching is disabled. Enable with --unit-matching when "
+            "ground_truth.jsonl rows include an explicit unit field."
         )
     )
     string_judge_enabled: bool

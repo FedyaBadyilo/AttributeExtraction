@@ -45,6 +45,7 @@ def build_eval_universe(
                     attr_id=attr.attr_id,
                     attr_name=attr.attr_name,
                     attr_type=attr.attr_type,
+                    has_unit=attr.units is not None,
                 )
             )
     return universe
@@ -58,11 +59,14 @@ def build_ground_truth_index(rows: list[dict[str, Any]]) -> dict[tuple[int, str]
         key = (eos_id, attr_id)
         if key in index:
             raise ValueError(f"Duplicate GT row for eos_id={eos_id}, attr_id={attr_id}")
+        raw_unit = row.get("unit")
+        unit = None if raw_unit is None else str(raw_unit).strip() or None
         index[key] = GroundTruthSlot(
             eos_id=eos_id,
             attr_id=attr_id,
             attr_name=str(row["attr_name"]),
             value=row["value"],
+            unit=unit,
         )
     return index
 

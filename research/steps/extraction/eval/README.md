@@ -44,7 +44,23 @@ Confidence хранится отдельно:
 
 Для сложных string cases adapter по умолчанию использует LLM-as-judge. В offline tests judge должен быть fake/mock.
 
-Unit matching временно отключен для `is_match`: `unit_matching_enabled=false`. Причина: текущий GT не содержит явный `gt_unit`, а подставлять unit из metadata как ground truth нельзя. В `rows.jsonl` поле `unit_match` остается `null`.
+Unit matching по умолчанию выключен (`unit_matching_enabled=false`): в `rows.jsonl`
+поле `unit_match` остается `null`, `is_match` считает только value match.
+
+Включить через CLI:
+
+```bash
+python -m research.steps.extraction.eval.run \
+  --source research/steps/extraction/output \
+  --name extraction-eval \
+  --unit-matching
+```
+
+При включении unit matching применяется **только** к атрибутам с `units` в
+`class_attribute_sets`. Для остальных атрибутов `unit_match` остаётся `null`.
+
+Требование: `ground_truth.jsonl` должен содержать поле `unit` на строках. Для
+атрибутов с ЕИ при непустом GT value `gt_unit` обязан быть задан (иначе fail-fast).
 
 ## MLflow Metrics
 
@@ -94,7 +110,7 @@ Adapter логирует ground truth через `mlflow.log_input()` (`context=
 
 Eval сохраняет:
 
-- `summary.json` — основные параметры eval, включая `unit_matching_enabled=false`;
+- `summary.json` — основные параметры eval, включая `unit_matching_enabled`;
 - `rows.jsonl` — строка на каждый `(eos_id, attr_id)` slot с GT, prediction, match details, label и confidence;
 - `errors/fp_1.json` — ложные извлечения по пустому GT;
 - `errors/fp_2.json` — несовпавшие непустые значения;
@@ -107,6 +123,15 @@ Eval сохраняет:
 python -m research.steps.extraction.eval.run \
   --source research/steps/extraction/output \
   --name extraction-eval
+```
+
+С unit matching:
+
+```bash
+python -m research.steps.extraction.eval.run \
+  --source research/steps/extraction/output \
+  --name extraction-eval \
+  --unit-matching
 ```
 
 Команда запускает общий `infra.research_eval` runner, пишет metrics/artifacts в MLflow и использует experiment name `extraction`.
