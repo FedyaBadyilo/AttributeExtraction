@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from research.steps.extraction.domain.models import ExtractedAttributeItem, ExtractedAttributesDocument
 
 
@@ -25,6 +27,27 @@ def test_set_value_clears_top_rerank_section_id() -> None:
     )
     assert item.top_rerank_section_id is None
     assert item.source_section_id == 1
+
+
+def test_requires_unit_rejects_null_unit_with_value() -> None:
+    with pytest.raises(ValueError, match="unit is required"):
+        ExtractedAttributeItem(
+            attribute_id="a1",
+            value=10,
+            unit=None,
+            requires_unit=True,
+        )
+
+
+def test_requires_unit_allows_value_with_unit() -> None:
+    item = ExtractedAttributeItem(
+        attribute_id="a1",
+        value=10,
+        unit="кг",
+        requires_unit=True,
+    )
+    assert item.unit == "кг"
+    assert "requires_unit" not in item.model_dump()
 
 
 def test_error_item_serializes() -> None:

@@ -188,8 +188,9 @@ def _extract_group(
                 else None
             )
             raw_quote = parsed.raw_quote
-            unit = getattr(parsed, "unit", None) if attr.units else None
-            
+            requires_unit = bool(attr.units)
+            unit = getattr(parsed, "unit", None) if requires_unit else None
+
             extracted_items.append(
                 ExtractedAttributeItem(
                     attribute_id=aid,
@@ -201,6 +202,7 @@ def _extract_group(
                     raw_quote=raw_quote,
                     error=False,
                     reasoning=reasoning,
+                    requires_unit=requires_unit,
                 )
             )
         except Exception as e:
