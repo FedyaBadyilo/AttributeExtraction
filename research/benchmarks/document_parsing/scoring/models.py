@@ -10,8 +10,8 @@ class ScoreModel(BaseModel):
 
 
 class TextScores(ScoreModel):
-    cer: float = Field(ge=0.0)
-    wer: float = Field(ge=0.0)
+    cer: float = Field(ge=0.0, le=1.0)
+    wer: float = Field(ge=0.0, le=1.0)
     token_precision: float = Field(ge=0.0, le=1.0)
     token_recall: float = Field(ge=0.0, le=1.0)
     token_f1: float = Field(ge=0.0, le=1.0)

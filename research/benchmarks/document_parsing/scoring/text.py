@@ -34,8 +34,8 @@ def score_text(pred_markdown: str, gt_markdown: str) -> TextScores:
     gt_text = markdown_to_plain_text(canonical_gt)
     precision, recall, f1 = _multiset_token_scores(pred_text, gt_text)
     return TextScores(
-        cer=float(jiwer.cer(gt_text, pred_text)),
-        wer=float(jiwer.wer(gt_text, pred_text)),
+        cer=1.0 - float(jiwer.cer(gt_text, pred_text)),
+        wer=1.0 - float(jiwer.wer(gt_text, pred_text)),
         token_precision=precision,
         token_recall=recall,
         token_f1=f1,

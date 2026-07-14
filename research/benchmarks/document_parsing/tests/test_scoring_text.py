@@ -13,25 +13,25 @@ def test_perfect_match_after_canonicalization() -> None:
 
     scores = score_text(pred, gt)
 
-    assert scores.cer == 0.0
-    assert scores.wer == 0.0
+    assert scores.cer == 1.0
+    assert scores.wer == 1.0
     assert scores.token_f1 == 1.0
 
 
 def test_single_word_typo() -> None:
     scores = score_text("bat", "cat")
 
-    assert scores.cer == pytest.approx(1 / 3)
-    assert scores.wer == 1.0
+    assert scores.cer == pytest.approx(2 / 3)
+    assert scores.wer == 0.0
     assert scores.token_f1 == 0.0
 
 
 @pytest.mark.parametrize(
     ("pred", "gt", "expected"),
     [
-        ("", "", (0.0, 0.0, 1.0)),
-        ("x", "", (1.0, 1.0, 0.0)),
-        ("", "x", (1.0, 1.0, 0.0)),
+        ("", "", (1.0, 1.0, 1.0)),
+        ("x", "", (0.0, 0.0, 0.0)),
+        ("", "x", (0.0, 0.0, 0.0)),
     ],
 )
 def test_empty_input_semantics(
@@ -58,6 +58,6 @@ def test_table_multiline_is_flattened_for_text_metrics() -> None:
 
     scores = score_text(pred, gt)
 
-    assert scores.cer == 0.0
-    assert scores.wer == 0.0
+    assert scores.cer == 1.0
+    assert scores.wer == 1.0
     assert scores.token_f1 == 1.0

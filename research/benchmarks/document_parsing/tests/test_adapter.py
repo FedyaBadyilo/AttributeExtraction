@@ -72,7 +72,7 @@ def test_adapter_scores_snapshot_and_materializes_minimal_artifacts(
         config={"OCR": {"on_gpu": False}}
     ).evaluate(output)
 
-    assert result.metrics["cer"] == 0.0
+    assert result.metrics["cer"] == 1.0
     assert result.metrics["teds"] == 1.0
     assert result.metrics["ast_structure_similarity"] == 1.0
     assert result.metrics["case_count"] == 1.0
