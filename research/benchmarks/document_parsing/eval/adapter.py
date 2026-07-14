@@ -8,15 +8,20 @@ import shutil
 from pathlib import Path
 from typing import ClassVar, Literal
 
+import mlflow
+import pandas as pd
 from infra.research_eval.types import BaseEvalAdapter, EvalResult
 from research.benchmarks.document_parsing.artifacts import staged_output
 from research.benchmarks.document_parsing.canonicalize import canonicalize_pair
+from research.benchmarks.document_parsing.eval.data import build_ground_truth_dataset_rows
 from research.benchmarks.document_parsing.eval.models import (
     CaseArtifactPaths,
     CaseEvalRecord,
 )
 from research.benchmarks.document_parsing.eval.params import benchmark_params
 from research.benchmarks.document_parsing.manifest import (
+    DEFAULT_MANIFEST_PATH,
+    REPOSITORY_ROOT,
     compute_dataset_digest_from_references,
 )
 from research.benchmarks.document_parsing.models import BenchmarkManifest
@@ -25,7 +30,7 @@ from research.benchmarks.document_parsing.scoring import score_document
 _DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
-def _load_snapshot(source_dir: Path) -> tuple[BenchmarkManifest, str]:
+def _load_snapshot(source_dir: Path) -> tuple[BenchmarkManifest, str, dict[str, bytes]]:
     if not source_dir.is_dir():
         raise FileNotFoundError(f"benchmark output directory not found: {source_dir}")
 
@@ -77,7 +82,7 @@ def _load_snapshot(source_dir: Path) -> tuple[BenchmarkManifest, str]:
             "snapshot dataset digest mismatch: "
             f"expected {dataset_digest}, got {actual_digest}"
         )
-    return manifest, dataset_digest
+    return manifest, dataset_digest, references
 
 
 def _relative(path: Path, root: Path) -> str:
@@ -194,8 +199,18 @@ class DocumentParsingEvalAdapter(BaseEvalAdapter):
 
     def evaluate(self, source: str | Path) -> EvalResult:
         source_dir = Path(source).resolve()
-        manifest, dataset_digest = _load_snapshot(source_dir)
+        manifest, dataset_digest, references = _load_snapshot(source_dir)
         records = _score_into_snapshot(source_dir, manifest)
+        mlflow.log_input(
+            mlflow.data.from_pandas(
+                pd.DataFrame(
+                    build_ground_truth_dataset_rows(manifest, references=references)
+                ),
+                source=str(REPOSITORY_ROOT / DEFAULT_MANIFEST_PATH),
+                name="document_parsing_ground_truth",
+            ),
+            context="eval",
+        )
         return EvalResult(
             metrics=_macro_metrics(records),
             params=benchmark_params(

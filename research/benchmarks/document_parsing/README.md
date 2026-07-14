@@ -157,6 +157,15 @@ Run логирует сводные метрики и версии/digest, ну�
 содержит манифест, `cases.jsonl`, canonical pred/GT Markdown и текущие dedoc
 intermediates. Срезы можно посчитать позже по per-case лейблам и метрикам.
 
+### MLflow Dataset
+
+Adapter логирует ground truth через `mlflow.log_input()` (`context=eval`).
+Одна строка на кейс: метаданные манифеста и `reference_markdown` из снимка
+`gt.md`. `source` указывает на `research/datasets/ocr_benchmark/manifest.json`;
+MLflow сам считает `digest` по содержимому датасета — его видно в run inputs.
+Параметр `dataset_digest` в run params остаётся отдельным детерминированным
+идентификатором датасета бенчмарка.
+
 Зависимости метрик зафиксированы в `requirements.research.txt`: JiWER для
 CER/WER, `table-recognition-metric` для TEDS/TEDS-S и APTED для structure-only
 Markdown tree score.

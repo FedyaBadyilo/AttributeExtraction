@@ -66,8 +66,14 @@ def _snapshot(tmp_path: Path) -> Path:
 
 def test_adapter_scores_snapshot_and_materializes_minimal_artifacts(
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     output = _snapshot(tmp_path)
+    logged: list[tuple[object, ...]] = []
+    monkeypatch.setattr(
+        "research.benchmarks.document_parsing.eval.adapter.mlflow.log_input",
+        lambda *args, **kwargs: logged.append((args, kwargs)),
+    )
     result = DocumentParsingEvalAdapter(
         config={"OCR": {"on_gpu": False}}
     ).evaluate(output)
@@ -91,10 +97,19 @@ def test_adapter_scores_snapshot_and_materializes_minimal_artifacts(
     assert rows[0]["technical_tags"] == ["offline"]
     assert rows[0]["purpose"] == "offline adapter fixture"
     assert rows[0]["artifacts"]["pred_raw"] is None
+    assert len(logged) == 1
+    assert logged[0][1]["context"] == "eval"
 
 
-def test_rebuild_adapter_marks_mode_without_changing_scoring(tmp_path: Path) -> None:
+def test_rebuild_adapter_marks_mode_without_changing_scoring(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     output = _snapshot(tmp_path)
+    monkeypatch.setattr(
+        "research.benchmarks.document_parsing.eval.adapter.mlflow.log_input",
+        lambda *args, **kwargs: None,
+    )
 
     result = RebuildDocumentParsingEvalAdapter(
         config={"OCR": {"on_gpu": True}}
