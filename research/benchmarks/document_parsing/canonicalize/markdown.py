@@ -114,11 +114,7 @@ def parse_pipe_tables(markdown: str) -> list[PipeTable]:
 
     while index < len(lines):
         stripped = lines[index].strip()
-        starts = stripped.startswith("|")
-        ends = stripped.endswith("|")
-        if starts != ends:
-            raise ValueError(f"Malformed pipe-table boundary at line {index + 1}")
-        if not starts:
+        if not (stripped.startswith("|") and stripped.endswith("|")):
             index += 1
             continue
 

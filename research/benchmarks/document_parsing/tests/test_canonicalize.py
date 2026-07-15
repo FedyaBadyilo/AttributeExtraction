@@ -89,15 +89,20 @@ def test_pipe_and_backslash_survive_canonical_round_trip() -> None:
     assert canonicalize_ground_truth(canonical) == canonical
 
 
+@pytest.mark.parametrize("markdown", ["Среда |", r"Среда \|"])
+def test_one_sided_pipes_are_normalized_as_plain_text(markdown: str) -> None:
+    assert parse_pipe_tables(markdown) == []
+    assert canonicalize_ground_truth(markdown) == "Среда |"
+
+
 @pytest.mark.parametrize(
     "markdown",
     [
-        "| a | b\n",
         "| a | b |\n| --- | --- |\n| only one |",
         "| a |\n| --- |\n| --- |",
     ],
 )
-def test_strict_pipe_parser_rejects_malformed_tables(markdown: str) -> None:
+def test_strict_pipe_parser_rejects_malformed_recognized_tables(markdown: str) -> None:
     with pytest.raises(ValueError):
         parse_pipe_tables(markdown)
 
