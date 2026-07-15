@@ -83,26 +83,21 @@ class TableAwareLineObjectLinker(LineObjectLinker):
         return lines
 
 
-# Lazily constructed subclass so the import of PdfTabbyReader is deferred.
-_PdfTabbyReaderWithTableAwareLinker = None
+def _patch_reader_linker(reader, config) -> None:
+    if hasattr(reader, "linker"):
+        reader.linker = TableAwareLineObjectLinker(config=config)
 
 
-def _build_tabby_reader_class():  # type: ignore[return]
-    from dedoc.readers.pdf_reader.pdf_txtlayer_reader.pdf_tabby_reader import PdfTabbyReader
+def patch_dedoc_readers_with_table_aware_linker(readers, config):
+    """Inject TableAwareLineObjectLinker into dedoc PDF readers that link tables."""
+    from dedoc.readers.pdf_reader.pdf_auto_reader.pdf_auto_reader import PdfAutoReader
 
-    class PdfTabbyReaderWithTableAwareLinker(PdfTabbyReader):
-        """PdfTabbyReader that uses TableAwareLineObjectLinker."""
-
-        def __init__(self, *, config=None) -> None:
-            super().__init__(config=config)
-            self.linker = TableAwareLineObjectLinker(config=self.config)
-
-    return PdfTabbyReaderWithTableAwareLinker
-
-
-def get_tabby_reader_with_table_aware_linker(config):
-    """Return a PdfTabbyReader instance backed by TableAwareLineObjectLinker."""
-    global _PdfTabbyReaderWithTableAwareLinker
-    if _PdfTabbyReaderWithTableAwareLinker is None:
-        _PdfTabbyReaderWithTableAwareLinker = _build_tabby_reader_class()
-    return _PdfTabbyReaderWithTableAwareLinker(config=config)
+    patched = []
+    for reader in readers:
+        if type(reader) is PdfAutoReader:
+            _patch_reader_linker(reader.pdf_tabby_reader, config)
+            _patch_reader_linker(reader.pdf_image_reader, config)
+        else:
+            _patch_reader_linker(reader, config)
+        patched.append(reader)
+    return patched

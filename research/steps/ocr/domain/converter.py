@@ -3,7 +3,7 @@
 Assembles a DedocManager configured with:
 - PostProcessedStructureExtractor (custom post-processing passes)
 - CustomTreeConstructor (annotation-shift fix + table-aware multiline blocking)
-- TableAwareLineObjectLinker injected into PdfTabbyReader
+- TableAwareLineObjectLinker injected into dedoc PDF readers (Tabby and OCR paths)
 
 Public API: ``convert_document(file_path, output_dir, *, config)``.
 """
@@ -14,7 +14,6 @@ from dedoc import DedocManager
 from dedoc.api.schema.parsed_document import ParsedDocument
 from dedoc.config import get_config
 from dedoc.manager_config import get_manager_config
-from dedoc.readers.pdf_reader.pdf_txtlayer_reader.pdf_tabby_reader import PdfTabbyReader
 from dedoc.readers.reader_composition import ReaderComposition
 from dedoc.structure_constructors.concrete_structure_constructors.linear_constructor import (
     LinearConstructor,
@@ -28,7 +27,7 @@ from dedoc.structure_extractors.structure_extractor_composition import (
 
 from research.steps.ocr.domain.dedoc_parameters import DEDOC_SCALAR_PARAMETERS
 from research.steps.ocr.domain.extractor import PostProcessedStructureExtractor
-from research.steps.ocr.domain.linker import get_tabby_reader_with_table_aware_linker
+from research.steps.ocr.domain.linker import patch_dedoc_readers_with_table_aware_linker
 from research.steps.ocr.domain.patterns import PATTERNS_LIST
 from research.steps.ocr.domain.tree_constructor import CustomTreeConstructor
 
@@ -56,13 +55,10 @@ def _build_dedoc_manager(pipeline_config: dict[str, Any]) -> DedocManager:
     manager_config["structure_extractor"] = structure_extractor
     manager_config["structure_constructor"] = structure_constructor
 
-    base_readers = base_manager_config["reader"].readers
-    readers = [
-        get_tabby_reader_with_table_aware_linker(dedoc_config)
-        if type(r) is PdfTabbyReader
-        else r
-        for r in base_readers
-    ]
+    readers = patch_dedoc_readers_with_table_aware_linker(
+        base_manager_config["reader"].readers,
+        dedoc_config,
+    )
     manager_config["reader"] = ReaderComposition(readers=readers)
 
     return DedocManager(config=dedoc_config, manager_config=manager_config)

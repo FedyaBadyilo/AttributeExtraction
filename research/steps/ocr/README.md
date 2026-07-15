@@ -15,7 +15,7 @@ OCR и структурная разметка PDF-документов с ис�
 | `domain/patterns.py` | Паттерны классификации строк | Добавляет типы `tz_part`, `tz_subpart`, `uppercase_header`, `rule_part` для документов формата ТЗ/ТУ |
 | `domain/extractor.py` | `DefaultStructureExtractor` | Четыре постпроцессинговых прохода: сплит строк `rule_part`, выравнивание уровней соседних заголовков, выравнивание заголовков-продолжений, унификация типов на одном уровне |
 | `domain/tree_constructor.py` | `TreeConstructor` | Корректный сдвиг аннотаций при слиянии multiline-строк; блокировка multiline-склейки, когда строка является подписью таблицы |
-| `domain/linker.py` | `LineObjectLinker` в `PdfTabbyReader` | Помещает `TableAnnotation` в конец строки-подписи (caption выше таблицы), а не в начало — чтобы таблица появлялась после подписи в дереве |
+| `domain/linker.py` | `LineObjectLinker` в PDF-ридерах dedoc (Tabby и OCR) | Помещает `TableAnnotation` в конец строки-подписи (caption выше таблицы), а не в начало — чтобы таблица появлялась после подписи в дереве |
 
 ## Входные данные
 
