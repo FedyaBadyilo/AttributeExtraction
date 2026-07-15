@@ -95,6 +95,7 @@ def patch_dedoc_readers_with_table_aware_linker(readers, config):
     patched = []
     for reader in readers:
         if type(reader) is PdfAutoReader:
+            _patch_reader_linker(reader.pdf_txtlayer_reader, config)
             _patch_reader_linker(reader.pdf_tabby_reader, config)
             _patch_reader_linker(reader.pdf_image_reader, config)
         else:

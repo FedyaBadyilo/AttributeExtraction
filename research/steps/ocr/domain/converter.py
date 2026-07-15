@@ -3,7 +3,7 @@
 Assembles a DedocManager configured with:
 - PostProcessedStructureExtractor (custom post-processing passes)
 - CustomTreeConstructor (annotation-shift fix + table-aware multiline blocking)
-- TableAwareLineObjectLinker injected into dedoc PDF readers (Tabby and OCR paths)
+- TableAwareLineObjectLinker injected into dedoc PDF readers (Txtlayer, Tabby, and OCR paths)
 
 Public API: ``convert_document(file_path, output_dir, *, config)``.
 """
