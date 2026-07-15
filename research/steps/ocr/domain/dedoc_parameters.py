@@ -2,6 +2,7 @@
 
 DEDOC_SCALAR_PARAMETERS: dict[str, str] = {
     "pdf_with_text_layer": "auto_tabby",
+    "each_page_textual_layer_detection": "True",
     "document_type": "other",
     "structure_type": "tree",
     "need_pdf_table_analysis": "True",
