@@ -6,6 +6,8 @@
 
 Структурный текст и таблицы эмитятся отдельно: один structure-чанк на накопленный фрагмент тела и отдельный table-чанк на каждую таблицу. Длинные чанки делятся по лимиту токенов embedder-модели (локальный HuggingFace tokenizer, совпадающий с API-эмбеддером).
 
+Таблицы режутся каскадом: rowspan-safe по строкам → mid-span внутри oversized-атома → mid-cell по тексту самой длинной ячейки. Между соседними сплитами в metadata пишется `seam_to_next` (`row` / `span` / `cell`), чтобы шаг merge мог собрать исходный HTML, не меняя retrieval.
+
 ## Что делает
 
 | Уровень | Поля |
@@ -14,7 +16,8 @@
 | `Chunk` | `content`, `metadata` |
 | chunk metadata (base) | `document_chunk_index`, `file_name`, `header_path`, `chunk_type` |
 | structure chunk metadata | `page_numbers`, `table_uids` |
-| table chunk metadata | `table_uid`, `table_chunk_index` |
+| table chunk metadata | `table_uid`, `table_chunk_index`, `seam_to_next` |
+
 
 `file_priority` и прочие поля манифеста в артефакт не входят — join по `eos_id` + `pdf_filename` на шаге vectorizing.
 

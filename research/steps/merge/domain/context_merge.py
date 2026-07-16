@@ -5,13 +5,13 @@ from __future__ import annotations
 import logging
 import re
 from collections import defaultdict
-from typing import Any
+from typing import Any, NamedTuple
 
 from pydantic import BaseModel
 from qdrant_client import QdrantClient
 from qdrant_client.http import models as qdrant_models
 
-from research.steps.chunking.domain.models import ChunkMetadataBase, TableChunkMetadata
+from research.steps.chunking.domain.models import ChunkMetadataBase, TableChunkMetadata, TableSeam
 from research.steps.markdown_formatting.domain.structure.annotations.processors.table.processor import (
     TABLE_PLACEHOLDER_TEMPLATE,
 )
@@ -23,8 +23,19 @@ SCROLL_PAGE_SIZE = 100
 TABLE_GAP_MARKER = "<!-- ... -->"
 
 _TR_PATTERN = re.compile(r"<tr\b[^>]*>.*?</tr>", re.IGNORECASE | re.DOTALL)
+_CELL_FULL_PATTERN = re.compile(
+    r"(<t[dh]\b[^>]*>)(.*?)(</t[dh]>)",
+    re.IGNORECASE | re.DOTALL,
+)
 
-IndexedSplit = tuple[int, int, str]
+
+class IndexedSplit(NamedTuple):
+    """One table split loaded from Qdrant for merge stitching."""
+
+    table_chunk_index: int
+    point_id: int
+    content: str
+    seam_to_next: TableSeam | None = None
 
 
 def _strip_table_header(content: str) -> str:
@@ -41,15 +52,67 @@ def _point_id(point: Any) -> int:
     return int(point.id)
 
 
+def _parse_table_rows(content: str) -> list[str]:
+    return _TR_PATTERN.findall(content)
+
+
+def _replace_cell_inner(row_html: str, cell_col: int, new_inner: str) -> str:
+    matches = list(_CELL_FULL_PATTERN.finditer(row_html))
+    if cell_col < 0 or cell_col >= len(matches):
+        raise ValueError(f"cell_col={cell_col} out of range for row with {len(matches)} cells")
+    match = matches[cell_col]
+    return row_html[: match.start(2)] + new_inner + row_html[match.end(2) :]
+
+
+def _cell_inner(row_html: str, cell_col: int) -> str:
+    matches = list(_CELL_FULL_PATTERN.finditer(row_html))
+    if cell_col < 0 or cell_col >= len(matches):
+        raise ValueError(f"cell_col={cell_col} out of range for row with {len(matches)} cells")
+    return matches[cell_col].group(2)
+
+
+def _wrap_table(header_row: str, data_rows: list[str]) -> str:
+    return "<table>" + header_row + "".join(data_rows) + "</table>"
+
+
+def _stitch_adjacent_cluster(cluster: list[IndexedSplit]) -> str:
+    """Stitch one adjacency cluster into a single ``<table>`` using seams."""
+    first = cluster[0]
+    rows = _parse_table_rows(first.content)
+    if not rows:
+        return first.content
+    header_row = rows[0]
+    data_rows = list(rows[1:])
+
+    for i in range(len(cluster) - 1):
+        seam = cluster[i].seam_to_next
+        nxt = cluster[i + 1]
+        next_rows = _parse_table_rows(nxt.content)
+        next_data = next_rows[1:] if len(next_rows) > 1 else next_rows
+
+        if seam is not None and seam.kind == "cell":
+            if not data_rows or not next_data:
+                raise ValueError("cell seam requires a data row on both sides")
+            cell_col = seam.cell_col
+            assert cell_col is not None
+            merged_inner = _cell_inner(data_rows[-1], cell_col) + _cell_inner(next_data[0], cell_col)
+            data_rows[-1] = _replace_cell_inner(data_rows[-1], cell_col, merged_inner)
+            data_rows.extend(next_data[1:])
+        else:
+            data_rows.extend(next_data)
+
+    return _wrap_table(header_row, data_rows)
+
+
 def _join_splits_with_header_dedup(indexed_splits: list[IndexedSplit]) -> tuple[str, list[int]]:
-    """Join table splits with header-row dedup and gap markers between non-adjacent clusters."""
+    """Join table splits with seam-aware stitch and gap markers between non-adjacent clusters."""
     if not indexed_splits:
         return "", []
 
     clusters: list[list[IndexedSplit]] = [[indexed_splits[0]]]
     for split in indexed_splits[1:]:
-        prev_idx = clusters[-1][-1][0]
-        if split[0] == prev_idx + 1:
+        prev_idx = clusters[-1][-1].table_chunk_index
+        if split.table_chunk_index == prev_idx + 1:
             clusters[-1].append(split)
         else:
             clusters.append([split])
@@ -59,14 +122,21 @@ def _join_splits_with_header_dedup(indexed_splits: list[IndexedSplit]) -> tuple[
     for cluster_i, cluster in enumerate(clusters):
         if cluster_i > 0:
             parts.append(TABLE_GAP_MARKER)
-        for split_i, (table_chunk_index, point_id, content) in enumerate(cluster):
-            if cluster_i == 0 and split_i == 0:
-                parts.append(content)
-            else:
-                parts.append(_strip_table_header(content))
-            point_ids.append(point_id)
+        parts.append(_stitch_adjacent_cluster(cluster))
+        point_ids.extend(split.point_id for split in cluster)
 
     return "\n".join(parts), point_ids
+
+
+def _indexed_split_from_payload(point: Any) -> IndexedSplit:
+    payload = ChunkPayload.model_validate(point.payload)
+    table_metadata = TableChunkMetadata.model_validate(payload.metadata.model_dump())
+    return IndexedSplit(
+        table_chunk_index=table_metadata.table_chunk_index,
+        point_id=_point_id(point),
+        content=payload.content,
+        seam_to_next=table_metadata.seam_to_next,
+    )
 
 
 def _get_table_splits_sorted(
@@ -104,26 +174,16 @@ def _get_table_splits_sorted(
     if not all_points:
         logger.warning("Table chunk not found for table_uid=%s", table_uid)
         return []
-    sorted_points = sorted(
-        all_points,
-        key=lambda point: ChunkPayload.model_validate(point.payload).metadata.table_chunk_index,
-    )
-    return [
-        (
-            ChunkPayload.model_validate(p.payload).metadata.table_chunk_index,
-            _point_id(p),
-            ChunkPayload.model_validate(p.payload).content,
-        )
-        for p in sorted_points
-    ]
+    splits = [_indexed_split_from_payload(p) for p in all_points]
+    return sorted(splits, key=lambda s: s.table_chunk_index)
 
 
 def _fetch_selected_table_chunks(
     qdrant: QdrantClient,
     collection_name: str,
     point_ids: list[int],
-) -> list[tuple[str, int, int, str]]:
-    """Fetch table chunks by point ids. Returns (table_uid, table_chunk_index, point_id, content)."""
+) -> list[tuple[str, IndexedSplit]]:
+    """Fetch table chunks by point ids. Returns (table_uid, IndexedSplit)."""
     if not point_ids:
         return []
     points = qdrant.retrieve(
@@ -131,7 +191,7 @@ def _fetch_selected_table_chunks(
         ids=point_ids,
         with_payload=True,
     )
-    result: list[tuple[str, int, int, str]] = []
+    result: list[tuple[str, IndexedSplit]] = []
     for point in points:
         payload = ChunkPayload.model_validate(point.payload)
         metadata = payload.metadata
@@ -141,9 +201,12 @@ def _fetch_selected_table_chunks(
         result.append(
             (
                 table_metadata.table_uid,
-                table_metadata.table_chunk_index,
-                _point_id(point),
-                payload.content,
+                IndexedSplit(
+                    table_chunk_index=table_metadata.table_chunk_index,
+                    point_id=_point_id(point),
+                    content=payload.content,
+                    seam_to_next=table_metadata.seam_to_next,
+                ),
             )
         )
     return result
@@ -232,12 +295,12 @@ def _select_expanded_table_splits(
     placeholder: str,
 ) -> list[IndexedSplit]:
     """Expand outward from each selected split while the merged chunk fits."""
-    index_to_split = {idx: (idx, pid, content) for idx, pid, content in all_splits_indexed}
-    selected_indices = {idx for idx, _, _ in selected}
+    index_to_split = {s.table_chunk_index: s for s in all_splits_indexed}
+    selected_indices = {s.table_chunk_index for s in selected}
     included_indices = set(selected_indices)
 
     def _fits(indices: set[int]) -> bool:
-        splits = sorted([index_to_split[i] for i in indices], key=lambda x: x[0])
+        splits = sorted([index_to_split[i] for i in indices], key=lambda x: x.table_chunk_index)
         table_content, _ = _join_splits_with_header_dedup(splits)
         return _merged_len_after_table_replace(merged, placeholder, table_content) <= expansion_char_budget
 
@@ -266,7 +329,10 @@ def _select_expanded_table_splits(
             if not added:
                 break
 
-    return sorted([index_to_split[i] for i in included_indices], key=lambda x: x[0])
+    return sorted(
+        [index_to_split[i] for i in included_indices],
+        key=lambda x: x.table_chunk_index,
+    )
 
 
 def _select_optional_table_splits(
@@ -311,8 +377,8 @@ def build_merged_section(
     )
     selected_rows = _fetch_selected_table_chunks(qdrant, collection_name, selected_table_point_ids)
     selected_by_uid: dict[str, list[IndexedSplit]] = defaultdict(list)
-    for table_uid, table_chunk_index, point_id, content in selected_rows:
-        selected_by_uid[table_uid].append((table_chunk_index, point_id, content))
+    for table_uid, split in selected_rows:
+        selected_by_uid[table_uid].append(split)
 
     merged = structure_content
     source_ids: list[int] = [section_id]
@@ -343,7 +409,7 @@ def build_merged_section(
                 merged = merged.replace(placeholder, "")
             continue
 
-        selected_splits = sorted(selected_by_uid[uid], key=lambda x: x[0])
+        selected_splits = sorted(selected_by_uid[uid], key=lambda x: x.table_chunk_index)
         if expansion_char_budget is None:
             included_splits = selected_splits
         else:

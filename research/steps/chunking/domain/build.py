@@ -3,7 +3,7 @@
 Accumulate headers (level_1=1) and list items (level_1=2) until body; on body emit one structure
 chunk and one chunk per table (subject to min_chunk_tokens). Structure chunks and table chunks are
 independent; each table is a separate chunk. Long chunks are split by max_chunk_tokens (structure by
-separators, HTML tables by rows with header ``<tr>`` repeated).
+separators, HTML tables by rowspan-safe rows / mid-span / mid-cell with ``seam_to_next``).
 """
 
 from __future__ import annotations
@@ -172,14 +172,15 @@ class ChunkWalkerState:
                 self.token_count_fn,
                 table_uid=uid,
             )
-            for table_chunk_index, content in enumerate(parts):
+            for table_chunk_index, part in enumerate(parts):
                 self.chunks.append(
                     Chunk(
-                        content=content,
+                        content=part.content,
                         metadata=TableChunkMetadata(
                             document_chunk_index=self.document_chunk_index,
                             table_uid=uid,
                             table_chunk_index=table_chunk_index,
+                            seam_to_next=part.seam_to_next,
                             header_path=header_path,
                             file_name=self.file_name,
                         ),

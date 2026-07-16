@@ -6,9 +6,29 @@ Each chunk is either structure (merged header/list/body text) or table (one tabl
 
 from typing import Annotated, ClassVar, Literal, Union
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 ROOT_HEADER_LABEL = "Титульный лист"
+
+
+class TableSeam(BaseModel):
+    """How this table split joins to the next ``table_chunk_index`` when adjacent."""
+
+    kind: Literal["row", "span", "cell"] = Field(
+        description="Join recipe: concat data rows (row/span) or merge one cell's text (cell)",
+    )
+    cell_col: int | None = Field(
+        default=None,
+        description="0-based <td>/<th> index within the data row; required when kind=cell",
+    )
+
+    @model_validator(mode="after")
+    def _cell_col_required_for_cell(self) -> "TableSeam":
+        if self.kind == "cell" and self.cell_col is None:
+            raise ValueError("cell_col is required when kind='cell'")
+        if self.kind != "cell" and self.cell_col is not None:
+            raise ValueError("cell_col is only allowed when kind='cell'")
+        return self
 
 
 class ChunkMetadataBase(BaseModel):
@@ -54,6 +74,10 @@ class TableChunkMetadata(ChunkMetadataBase):
     chunk_type: Literal["table"] = ChunkMetadataBase.CHUNK_TYPE_TABLE
     table_uid: str = Field(description="Table unique identifier")
     table_chunk_index: int = Field(description="Zero-based index of this split within its table")
+    seam_to_next: TableSeam | None = Field(
+        default=None,
+        description="Join recipe to the next split; None on the last split of the table",
+    )
 
 
 ChunkMetadata = Annotated[

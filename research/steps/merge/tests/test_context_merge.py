@@ -6,12 +6,13 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from research.steps.chunking.domain.models import TableChunkMetadata
+from research.steps.chunking.domain.models import TableChunkMetadata, TableSeam
 from research.steps.markdown_formatting.domain.structure.annotations.processors.table.processor import (
     TABLE_PLACEHOLDER_TEMPLATE,
 )
 from research.steps.merge.domain.context_merge import (
     TABLE_GAP_MARKER,
+    IndexedSplit,
     _get_structure_by_table_uid,
     _join_splits_with_header_dedup,
     _strip_table_header,
@@ -33,10 +34,20 @@ def _stub_qdrant() -> MagicMock:
     return MagicMock()
 
 
-def _table_split(index: int, point_id: int, *data_rows: str) -> tuple[int, int, str]:
+def _table_split(
+    index: int,
+    point_id: int,
+    *data_rows: str,
+    seam_to_next: TableSeam | None = None,
+) -> IndexedSplit:
     body = "".join(data_rows)
     content = f"<table>{HEADER}{body}</table>"
-    return (index, point_id, content)
+    return IndexedSplit(
+        table_chunk_index=index,
+        point_id=point_id,
+        content=content,
+        seam_to_next=seam_to_next,
+    )
 
 
 # --- _strip_table_header ---
@@ -57,11 +68,12 @@ def test_strip_table_header_no_tr_returns_as_is() -> None:
 
 def test_join_splits_adjacent_cluster_keeps_one_header() -> None:
     splits = [
-        _table_split(0, 0, "<tr><td>1</td><td>2</td></tr>"),
+        _table_split(0, 0, "<tr><td>1</td><td>2</td></tr>", seam_to_next=TableSeam(kind="row")),
         _table_split(1, 1, "<tr><td>3</td><td>4</td></tr>"),
     ]
     text, ids = _join_splits_with_header_dedup(splits)
     assert text.count(HEADER) == 1
+    assert text.count("<table>") == 1
     assert "<tr><td>1</td><td>2</td></tr>" in text
     assert "<tr><td>3</td><td>4</td></tr>" in text
     assert TABLE_GAP_MARKER not in text
@@ -75,6 +87,7 @@ def test_join_splits_non_adjacent_clusters_insert_gap_marker() -> None:
     ]
     text, ids = _join_splits_with_header_dedup(splits)
     assert TABLE_GAP_MARKER in text
+    assert text.count("<table>") == 2
     assert (
         text.index("<tr><td>1</td><td>2</td></tr>")
         < text.index(TABLE_GAP_MARKER)
@@ -93,6 +106,42 @@ def test_join_splits_three_clusters_two_gaps() -> None:
     assert text.count(TABLE_GAP_MARKER) == 2
 
 
+def test_join_splits_span_seam_stitches_one_table() -> None:
+    splits = [
+        _table_split(
+            0,
+            0,
+            '<tr><td rowspan="3">big</td><td>r1</td></tr>',
+            seam_to_next=TableSeam(kind="span"),
+        ),
+        _table_split(1, 1, "<tr><td>r2</td></tr>", seam_to_next=TableSeam(kind="span")),
+        _table_split(2, 2, "<tr><td>r3</td></tr>"),
+    ]
+    text, ids = _join_splits_with_header_dedup(splits)
+    assert text.count("<table>") == 1
+    assert text.count(HEADER) == 1
+    assert 'rowspan="3"' in text
+    assert "<tr><td>r2</td></tr>" in text
+    assert "<tr><td>r3</td></tr>" in text
+    assert ids == [0, 1, 2]
+
+
+def test_join_splits_cell_seam_concatenates_cell_text() -> None:
+    splits = [
+        _table_split(
+            0,
+            0,
+            "<tr><td>hello </td></tr>",
+            seam_to_next=TableSeam(kind="cell", cell_col=0),
+        ),
+        _table_split(1, 1, "<tr><td>world</td></tr>"),
+    ]
+    text, ids = _join_splits_with_header_dedup(splits)
+    assert text.count("<table>") == 1
+    assert "<tr><td>hello world</td></tr>" in text
+    assert ids == [0, 1]
+
+
 # --- build_merged_section ---
 
 
@@ -100,13 +149,13 @@ def test_build_merged_section_selected_table_replaces_placeholder() -> None:
     uid = "uid-A"
     structure = f"intro\n{TABLE_PLACEHOLDER_TEMPLATE.format(uid)}\noutro"
     splits = [
-        _table_split(0, 0, "<tr><td>1</td></tr>"),
+        _table_split(0, 0, "<tr><td>1</td></tr>", seam_to_next=TableSeam(kind="row")),
         _table_split(1, 1, "<tr><td>2</td></tr>"),
     ]
 
     with (
         patch(_PATCH_STRUCTURE, return_value=(structure, [uid], ["Section"])),
-        patch(_PATCH_SELECTED, return_value=[(uid, 1, 1, splits[1][2])]),
+        patch(_PATCH_SELECTED, return_value=[(uid, splits[1])]),
         patch(_PATCH_SPLITS, return_value=splits),
     ):
         row = build_merged_section(
@@ -123,11 +172,12 @@ def test_build_merged_section_selected_table_replaces_placeholder() -> None:
 def test_build_merged_section_removes_optional_placeholder_when_no_optional_split_fits() -> None:
     uid = "uid-A"
     structure = f"{TABLE_PLACEHOLDER_TEMPLATE.format(uid)}"
+    huge = _table_split(0, 0, f"<tr><td>{'x' * 100}</td></tr>")
 
     with (
         patch(_PATCH_STRUCTURE, return_value=(structure, [uid], [])),
         patch(_PATCH_SELECTED, return_value=[]),
-        patch(_PATCH_SPLITS, return_value=[(0, 0, "x" * 100)]),
+        patch(_PATCH_SPLITS, return_value=[huge]),
     ):
         row = build_merged_section(
             10, [], _stub_qdrant(), "col",
@@ -143,13 +193,13 @@ def test_build_merged_section_no_expansion_budget_includes_only_selected_splits(
     uid = "uid-A"
     structure = TABLE_PLACEHOLDER_TEMPLATE.format(uid)
     splits = [
-        _table_split(0, 0, "<tr><td>1</td></tr>"),
+        _table_split(0, 0, "<tr><td>1</td></tr>", seam_to_next=TableSeam(kind="row")),
         _table_split(1, 1, "<tr><td>2</td></tr>"),
     ]
 
     with (
         patch(_PATCH_STRUCTURE, return_value=(structure, [uid], [])),
-        patch(_PATCH_SELECTED, return_value=[(uid, 0, 0, splits[0][2])]),
+        patch(_PATCH_SELECTED, return_value=[(uid, splits[0])]),
         patch(_PATCH_SPLITS, return_value=splits),
     ):
         row = build_merged_section(
@@ -169,15 +219,18 @@ def test_build_merged_section_fills_optional_tables_in_document_order_by_expansi
         f"{TABLE_PLACEHOLDER_TEMPLATE.format(uid_a)}\n"
         f"{TABLE_PLACEHOLDER_TEMPLATE.format(uid_b)}"
     )
-    split_a0 = (0, 100, "aaa")
-    split_a1 = (1, 101, "bbb")
-    split_b0 = (0, 200, "c" * 100)
+    split_a0 = _table_split(0, 100, "<tr><td>aaa</td></tr>", seam_to_next=TableSeam(kind="row"))
+    split_a1 = _table_split(1, 101, "<tr><td>bbb</td></tr>")
+    split_b0 = _table_split(0, 200, f"<tr><td>{'c' * 100}</td></tr>")
 
     def _splits(qdrant, collection_name, uid):
         return {
             uid_a: [split_a0, split_a1],
             uid_b: [split_b0],
         }[uid]
+
+    joined_a, _ = _join_splits_with_header_dedup([split_a0, split_a1])
+    budget = len(f"{joined_a}\n{TABLE_PLACEHOLDER_TEMPLATE.format(uid_b)}")
 
     with (
         patch(_PATCH_STRUCTURE, return_value=(structure, [uid_a, uid_b], [])),
@@ -189,10 +242,12 @@ def test_build_merged_section_fills_optional_tables_in_document_order_by_expansi
             [],
             _stub_qdrant(),
             "col",
-            expansion_char_budget=len(f"aaa\nbbb\n{TABLE_PLACEHOLDER_TEMPLATE.format(uid_b)}"),
+            expansion_char_budget=budget,
         )
 
-    assert row.merged_text == "aaa\nbbb\n"
+    assert "<tr><td>aaa</td></tr>" in row.merged_text
+    assert "<tr><td>bbb</td></tr>" in row.merged_text
+    assert "c" * 100 not in row.merged_text
     assert row.source_point_ids == [10, 100, 101]
     assert TABLE_PLACEHOLDER_TEMPLATE.format(uid_a) not in row.merged_text
     assert TABLE_PLACEHOLDER_TEMPLATE.format(uid_b) not in row.merged_text
@@ -201,11 +256,11 @@ def test_build_merged_section_fills_optional_tables_in_document_order_by_expansi
 def test_build_merged_section_raises_when_selected_placeholder_missing() -> None:
     uid = "uid-selected"
     structure = "structure text without table placeholder"
-    selected_content = f"<table>{HEADER}<tr><td>1</td></tr></table>"
+    selected = _table_split(0, 99, "<tr><td>1</td></tr>")
 
     with (
         patch(_PATCH_STRUCTURE, return_value=(structure, [uid], [])),
-        patch(_PATCH_SELECTED, return_value=[(uid, 0, 99, selected_content)]),
+        patch(_PATCH_SELECTED, return_value=[(uid, selected)]),
         patch(_PATCH_SPLITS, return_value=[]),
     ):
         with pytest.raises(ValueError, match="Selected table placeholder missing"):
@@ -280,7 +335,7 @@ def test_get_merged_chunks_for_attribute_table_only_hit_merges_selected_table() 
             return_value=(section_id, structure, [uid], ["Section"]),
         ),
         patch(_PATCH_STRUCTURE, return_value=(structure, [uid], ["Section"])),
-        patch(_PATCH_SELECTED, return_value=[(uid, 0, selected_point_id, splits[0][2])]),
+        patch(_PATCH_SELECTED, return_value=[(uid, splits[0])]),
         patch(_PATCH_SPLITS, return_value=splits),
     ):
         rows = get_merged_chunks_for_attribute(

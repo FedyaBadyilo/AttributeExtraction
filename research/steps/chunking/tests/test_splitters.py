@@ -1,6 +1,6 @@
-import pytest
-
+from research.steps.chunking.domain.models import TableSeam
 from research.steps.chunking.domain.splitters import split_structure_text, split_table_html
+from research.steps.merge.domain.context_merge import IndexedSplit, _join_splits_with_header_dedup
 
 SAMPLE_TABLE = (
     "<table>"
@@ -18,19 +18,39 @@ def _char_count(text: str) -> int:
     return len(text)
 
 
+def _join_parts(parts: list) -> str:
+    splits = [
+        IndexedSplit(
+            table_chunk_index=i,
+            point_id=i,
+            content=part.content,
+            seam_to_next=part.seam_to_next,
+        )
+        for i, part in enumerate(parts)
+    ]
+    text, _ = _join_splits_with_header_dedup(splits)
+    return text
+
+
 def test_split_table_html_keeps_small_table_intact() -> None:
     parts = split_table_html(SAMPLE_TABLE, max_tokens=10_000, length_function=_char_count)
-    assert parts == [SAMPLE_TABLE]
+    assert len(parts) == 1
+    assert parts[0].content == SAMPLE_TABLE
+    assert parts[0].seam_to_next is None
 
 
 def test_split_table_html_repeats_header() -> None:
     # header + one data row is 79 chars; force split after each data row
     parts = split_table_html(SAMPLE_TABLE, max_tokens=79, length_function=_char_count)
     assert len(parts) == 3
-    for part in parts:
-        assert part.startswith("<table>" + HEADER)
-        assert part.endswith("</table>")
-        assert part.count("<tr>") == 2
+    for i, part in enumerate(parts):
+        assert part.content.startswith("<table>" + HEADER)
+        assert part.content.endswith("</table>")
+        assert part.content.count("<tr>") == 2
+        if i < len(parts) - 1:
+            assert part.seam_to_next == TableSeam(kind="row")
+        else:
+            assert part.seam_to_next is None
 
 
 def test_split_table_html_keeps_rowspan_atom_together() -> None:
@@ -51,13 +71,15 @@ def test_split_table_html_keeps_rowspan_atom_together() -> None:
     atom_len = len("<table>" + header + rowspan_pair + "</table>")
     parts = split_table_html(table, max_tokens=atom_len, length_function=_char_count)
     assert len(parts) == 2
-    assert rowspan_pair in parts[0]
-    assert "<tr><td>c</td><td>d</td></tr>" in parts[1]
-    assert parts[0].startswith("<table>" + header)
-    assert parts[1].startswith("<table>" + header)
+    assert rowspan_pair in parts[0].content
+    assert "<tr><td>c</td><td>d</td></tr>" in parts[1].content
+    assert parts[0].content.startswith("<table>" + header)
+    assert parts[1].content.startswith("<table>" + header)
+    assert parts[0].seam_to_next == TableSeam(kind="row")
+    assert parts[1].seam_to_next is None
 
 
-def test_split_table_html_fail_fast_on_single_oversized_row() -> None:
+def test_split_table_html_mid_cell_on_oversized_row() -> None:
     table = (
         "<table>"
         "<tr><td>h</td></tr>"
@@ -68,16 +90,25 @@ def test_split_table_html_fail_fast_on_single_oversized_row() -> None:
     header = "<tr><td>h</td></tr>"
     long_row = "<tr><td>this-row-is-intentionally-long-xxxxxxxx</td></tr>"
     one = "<table>" + header + long_row + "</table>"
-    with pytest.raises(ValueError, match=r"table_uid='t-uid'.*row_index=1"):
-        split_table_html(
-            table,
-            max_tokens=len(one) - 1,
-            length_function=_char_count,
-            table_uid="t-uid",
-        )
+    parts = split_table_html(
+        table,
+        max_tokens=len(one) - 1,
+        length_function=_char_count,
+        table_uid="t-uid",
+    )
+    assert len(parts) >= 2
+    assert all(p.content.startswith("<table>" + header) for p in parts)
+    assert parts[0].seam_to_next is not None
+    assert parts[0].seam_to_next.kind == "cell"
+    assert parts[0].seam_to_next.cell_col == 0
+    # Last data row may be in its own part after cell fragments
+    joined = _join_parts(parts)
+    assert "this-row-is-intentionally-long-xxxxxxxx" in joined
+    assert "<tr><td>short</td></tr>" in joined
+    assert joined.count("<table>") == 1
 
 
-def test_split_table_html_fail_fast_when_rowspan_atom_exceeds_budget() -> None:
+def test_split_table_html_mid_span_on_oversized_rowspan_atom() -> None:
     table = (
         "<table>"
         "<tr><td>h1</td><td>h2</td></tr>"
@@ -93,13 +124,43 @@ def test_split_table_html_fail_fast_when_rowspan_atom_exceeds_budget() -> None:
         "<tr><td>r3</td></tr>"
     )
     atom_len = len("<table>" + header + atom + "</table>")
-    with pytest.raises(ValueError, match=r"table_uid='t-uid'.*row_index=1"):
-        split_table_html(
-            table,
-            max_tokens=atom_len - 1,
-            length_function=_char_count,
-            table_uid="t-uid",
-        )
+    parts = split_table_html(
+        table,
+        max_tokens=atom_len - 1,
+        length_function=_char_count,
+        table_uid="t-uid",
+    )
+    assert len(parts) >= 2
+    assert any(p.seam_to_next is not None and p.seam_to_next.kind == "span" for p in parts[:-1]) or any(
+        p.seam_to_next is not None and p.seam_to_next.kind == "cell" for p in parts[:-1]
+    )
+    joined = _join_parts(parts)
+    assert joined.count("<table>") == 1
+    assert 'rowspan="3"' in joined
+    assert "<tr><td>r2</td></tr>" in joined
+    assert "<tr><td>r3</td></tr>" in joined
+
+
+def test_split_table_html_mid_cell_roundtrip_notes_style() -> None:
+    notes = (
+        "Notes: 1. First sentence here. 2. Second sentence continues. "
+        "3. Third sentence finishes the cell."
+    )
+    table = (
+        "<table>"
+        "<tr><td>h</td></tr>"
+        f"<tr><td colspan=\"2\">{notes}</td></tr>"
+        "</table>"
+    )
+    full_len = _char_count(table)
+    # Force mid-cell: budget just under full table
+    parts = split_table_html(table, max_tokens=full_len - 10, length_function=_char_count)
+    assert len(parts) >= 2
+    assert parts[0].seam_to_next is not None
+    assert parts[0].seam_to_next.kind == "cell"
+    joined = _join_parts(parts)
+    assert notes in joined
+    assert joined.count("<table>") == 1
 
 
 def test_split_structure_text_respects_token_limit() -> None:
