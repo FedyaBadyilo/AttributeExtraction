@@ -7,6 +7,9 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from research.steps.chunking.domain.models import TableChunkMetadata
+from research.steps.markdown_formatting.domain.structure.annotations.processors.table.processor import (
+    TABLE_PLACEHOLDER_TEMPLATE,
+)
 from research.steps.merge.domain.context_merge import (
     TABLE_GAP_MARKER,
     _get_structure_by_table_uid,
@@ -16,8 +19,6 @@ from research.steps.merge.domain.context_merge import (
     get_merged_chunks_for_attribute,
 )
 from research.steps.retrieval.domain.models import ChunkHit, ChunkPayload
-
-TABLE_PLACEHOLDER_TEMPLATE = "<table {}>"
 
 _PATCH_STRUCTURE = "research.steps.merge.domain.context_merge._get_structure_chunk"
 _PATCH_SPLITS = "research.steps.merge.domain.context_merge._get_table_splits_sorted"

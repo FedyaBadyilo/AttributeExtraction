@@ -5,10 +5,10 @@ from research.steps.vectorizing.domain.prepare import (
 
 
 def test_prepare_content_strips_markdown_and_adds_header_path() -> None:
-    content = "# **1. Раздел**\nТекст\n<table uid=1>\n\n и **жирный**."
+    content = '# **1. Раздел**\nТекст\n<table_ref uid="1"/>\n\n и **жирный**.'
     result = prepare_content_for_indexing(content, ["Титульный лист", "1. Раздел"])
     assert result.startswith("[Титульный лист -> 1. Раздел]\n")
-    assert "<table" not in result
+    assert "table_ref" not in result
     assert "**" not in result
     assert "жирный" in result
 

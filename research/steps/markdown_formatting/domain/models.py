@@ -39,11 +39,11 @@ class FormattedTable(BaseModel):
     """Single table in formatted output."""
 
     uid: str = Field(description="Table identifier")
-    markdown: str = Field(default="", description="Markdown representation of the table")
+    html: str = Field(default="", description="HTML representation of the table")
 
 
 class FormattedDocument(BaseModel):
     """Root output of ``format_document``."""
 
     structure: FormattedNode = Field(description="Root of the formatted tree")
-    tables: List[FormattedTable] = Field(default_factory=list, description="List of tables (uid, markdown)")
+    tables: List[FormattedTable] = Field(default_factory=list, description="List of tables (uid, html)")

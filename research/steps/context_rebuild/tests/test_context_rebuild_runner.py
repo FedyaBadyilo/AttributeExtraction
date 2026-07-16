@@ -184,7 +184,7 @@ def test_extraction_context_removes_internal_placeholders() -> None:
         display_point_id=1,
         content=(
             "before\n<attachment attach_123>\n\n"
-            "middle\n<table table_456>\n\n"
+            'middle\n<table_ref uid="table_456"/>\n\n'
             "after"
         ),
         header_path=["Section"],
@@ -194,5 +194,5 @@ def test_extraction_context_removes_internal_placeholders() -> None:
     context = _format_context([chunk], priority_by_point_id={1: 2})
 
     assert "<attachment" not in context
-    assert "<table" not in context
+    assert "table_ref" not in context
     assert "beforemiddleafter" in context

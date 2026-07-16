@@ -38,13 +38,13 @@ def test_render_uses_dfs_substitutes_tables_and_strips_attachments() -> None:
             [
                 _node(
                     "first",
-                    "before\n<table table-1>\nafter\n<attachment image.png>\n",
+                    'before\n<table_ref uid="table-1"/>\nafter\n<attachment image.png>\n',
                     [_node("nested", "nested\n")],
                 ),
                 _node("second", "second\n"),
             ],
         ),
-        tables=[FormattedTable(uid="table-1", markdown="| A |\n| - |\n| B |")],
+        tables=[FormattedTable(uid="table-1", html="| A |\n| - |\n| B |")],
     )
 
     assert render_formatted_document(document) == (
@@ -57,31 +57,34 @@ def test_render_uses_dfs_substitutes_tables_and_strips_attachments() -> None:
     [
         (
             FormattedDocument(
-                structure=_node("root", "<table missing>"),
+                structure=_node("root", '<table_ref uid="missing"/>'),
                 tables=[],
             ),
             "unresolved table ID",
         ),
         (
             FormattedDocument(
-                structure=_node("root", "<table t><table t>"),
-                tables=[FormattedTable(uid="t", markdown="table")],
+                structure=_node(
+                    "root",
+                    '<table_ref uid="t"/><table_ref uid="t"/>',
+                ),
+                tables=[FormattedTable(uid="t", html="table")],
             ),
             "duplicate table placeholder",
         ),
         (
             FormattedDocument(
                 structure=_node("root", "text"),
-                tables=[FormattedTable(uid="t", markdown="table")],
+                tables=[FormattedTable(uid="t", html="table")],
             ),
             "orphan sidecar table",
         ),
         (
             FormattedDocument(
-                structure=_node("root", "<table t>"),
+                structure=_node("root", '<table_ref uid="t"/>'),
                 tables=[
-                    FormattedTable(uid="t", markdown="one"),
-                    FormattedTable(uid="t", markdown="two"),
+                    FormattedTable(uid="t", html="one"),
+                    FormattedTable(uid="t", html="two"),
                 ],
             ),
             "duplicate sidecar table",

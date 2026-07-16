@@ -1,1 +1,1 @@
-"""Table → markdown conversion for formatted document output."""
+"""Table → HTML conversion for formatted document output."""

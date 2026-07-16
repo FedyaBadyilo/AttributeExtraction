@@ -10,8 +10,13 @@ from research.steps.markdown_formatting.domain.models import (
     FormattedDocument,
     FormattedNode,
 )
+from research.steps.markdown_formatting.domain.structure.annotations.processors.table.processor import (
+    TABLE_PLACEHOLDER_TEMPLATE,
+)
 
-_TABLE_PLACEHOLDER_RE = re.compile(r"<table ([^<>\r\n]+)>")
+_TABLE_PLACEHOLDER_RE = re.compile(
+    re.escape(TABLE_PLACEHOLDER_TEMPLATE).replace(re.escape("{}"), r'([^"]+)')
+)
 _ATTACHMENT_PLACEHOLDER_RE = re.compile(r"<attachment [^<>\r\n]*>")
 
 
@@ -25,7 +30,7 @@ def render_formatted_document(document: FormattedDocument) -> str:
     for table in document.tables:
         if table.uid in tables_by_id:
             raise ValueError(f"duplicate sidecar table ID: {table.uid}")
-        tables_by_id[table.uid] = table.markdown
+        tables_by_id[table.uid] = table.html
 
     flattened = _flatten_dfs(document.structure)
     used_table_ids: set[str] = set()
@@ -40,7 +45,7 @@ def render_formatted_document(document: FormattedDocument) -> str:
         return tables_by_id[table_id]
 
     rendered = _TABLE_PLACEHOLDER_RE.sub(replace_table, flattened)
-    if "<table " in rendered:
+    if "<table_ref " in rendered:
         raise ValueError("unresolved malformed table placeholder")
 
     orphan_table_ids = sorted(set(tables_by_id) - used_table_ids)
@@ -48,7 +53,6 @@ def render_formatted_document(document: FormattedDocument) -> str:
         raise ValueError(f"orphan sidecar table IDs: {', '.join(orphan_table_ids)}")
 
     return _ATTACHMENT_PLACEHOLDER_RE.sub("", rendered)
-
 
 def run_dedoc_pipeline(
     input_path: Path,

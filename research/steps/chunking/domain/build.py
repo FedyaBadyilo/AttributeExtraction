@@ -43,7 +43,7 @@ _TITLE_STRIP_CHARS = set(
 )
 
 _TABLE_UID_PATTERN = re.compile(
-    re.escape(TABLE_PLACEHOLDER_TEMPLATE).replace(re.escape("{}"), r"([^>]+)")
+    re.escape(TABLE_PLACEHOLDER_TEMPLATE).replace(re.escape("{}"), r'([^"]+)')
 )
 
 
@@ -64,7 +64,7 @@ def strip_header_line_to_clean_title(markdown_header_line: str) -> str:
         return ""
 
     attach_bare = re.escape(ATTACH_PLACEHOLDER_TEMPLATE).replace("\\{\\}", "[^>]+")
-    table_bare = re.escape(TABLE_PLACEHOLDER_TEMPLATE).replace("\\{\\}", "[^>]+")
+    table_bare = re.escape(TABLE_PLACEHOLDER_TEMPLATE).replace("\\{\\}", r'[^"]+')
 
     text = markdown_header_line
     text = re.sub(attach_bare, "", text)
@@ -78,8 +78,8 @@ def strip_header_line_to_clean_title(markdown_header_line: str) -> str:
     return text.strip()
 
 
-def _table_markdown_by_uid(document: FormattedDocument) -> dict[str, str]:
-    return {table.uid: table.markdown for table in document.tables}
+def _table_html_by_uid(document: FormattedDocument) -> dict[str, str]:
+    return {table.uid: table.html for table in document.tables}
 
 
 def _get_table_uids(metadata: FormattedNodeMetadata) -> list[str]:
@@ -160,13 +160,13 @@ class ChunkWalkerState:
         self.text_buffer.clear()
         self.page_numbers.clear()
 
-    def emit_table_chunks(self, table_markdown_by_uid: dict[str, str]) -> None:
+    def emit_table_chunks(self, table_html_by_uid: dict[str, str]) -> None:
         uids = list(self.table_uids)
         self.table_uids.clear()
         header_path = self._path_snapshot
         for uid in uids:
-            markdown = table_markdown_by_uid.get(uid, "")
-            parts = split_table_markdown(markdown, self.max_chunk_tokens, self.token_count_fn)
+            html = table_html_by_uid.get(uid, "")
+            parts = split_table_markdown(html, self.max_chunk_tokens, self.token_count_fn)
             for table_chunk_index, content in enumerate(parts):
                 self.chunks.append(
                     Chunk(
@@ -186,7 +186,7 @@ class ChunkWalkerState:
 def _walk(
     node: FormattedNode,
     state: ChunkWalkerState,
-    table_markdown_by_uid: dict[str, str],
+    table_html_by_uid: dict[str, str],
 ) -> None:
     metadata = node.metadata
     paragraph_type = metadata.paragraph_type
@@ -194,7 +194,7 @@ def _walk(
 
     if state.text_buffer and is_header_type(paragraph_type) and state.last_was_body:
         state.emit_structure_chunk()
-        state.emit_table_chunks(table_markdown_by_uid)
+        state.emit_table_chunks(table_html_by_uid)
 
     if is_header_type(paragraph_type):
         title = strip_header_line_to_clean_title(text)
@@ -211,10 +211,10 @@ def _walk(
             token_count = state.token_count_fn("".join(state.text_buffer))
             if state.min_chunk_tokens == 0 or token_count >= state.min_chunk_tokens:
                 state.emit_structure_chunk()
-                state.emit_table_chunks(table_markdown_by_uid)
+                state.emit_table_chunks(table_html_by_uid)
 
     for sub in node.subparagraphs:
-        _walk(sub, state, table_markdown_by_uid)
+        _walk(sub, state, table_html_by_uid)
 
     if is_header_type(paragraph_type):
         title = strip_header_line_to_clean_title(text)
@@ -231,15 +231,15 @@ def build_chunks(
     file_name: str = "",
 ) -> list[Chunk]:
     """Walk ``document.structure`` in document order and emit structure/table chunks."""
-    table_markdown_by_uid = _table_markdown_by_uid(document)
+    table_html_by_uid = _table_html_by_uid(document)
     state = ChunkWalkerState(
         max_chunk_tokens=max_chunk_tokens,
         min_chunk_tokens=min_chunk_tokens,
         token_count_fn=token_count_fn,
         file_name=file_name,
     )
-    _walk(document.structure, state, table_markdown_by_uid)
+    _walk(document.structure, state, table_html_by_uid)
     if state.text_buffer:
         state.emit_structure_chunk()
-    state.emit_table_chunks(table_markdown_by_uid)
+    state.emit_table_chunks(table_html_by_uid)
     return state.chunks
