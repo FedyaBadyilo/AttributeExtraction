@@ -20,7 +20,10 @@
 |---|---|
 | `runner.py` | `run_merge` |
 | `models.py` | `MergedChunk`, `MergeResult` |
-| `context_merge.py` | structure+table merge через Qdrant retrieve/scroll; seam-aware stitch соседних `table_chunk_index` (`row`/`span` concat rows, `cell` склейка текста ячейки) |
+| `context_merge.py` | оркестрация: `build_merged_section`, `get_merged_chunks_for_attribute` |
+| `table_stitch.py` | seam-aware stitch соседних `table_chunk_index` (`row`/`span` concat rows, `cell` склейка текста ячейки) |
+| `fetch.py` | Qdrant retrieve/scroll для structure и table splits |
+| `selection.py` | выбор/расширение table splits по `expansion_char_budget` |
 
 
 `MergedChunk.source_point_ids` хранит canonical set Qdrant point id, включённых в контекстный блок. `display_point_id` — основной point id блока для downstream priority/display logic.
