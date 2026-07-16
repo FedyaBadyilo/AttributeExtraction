@@ -132,8 +132,9 @@ def split_table_html(
 
     Cuts only at rowspan-safe boundaries (approach A): after greedily taking the
     furthest fitting closed block, never leave an open rowspan across a chunk
-    boundary. If the minimal rowspan atom starting at the next data row does not
-    fit in ``max_tokens``, raise with ``table_uid`` and ``row_index``.
+    boundary. If the minimal closed atom starting at the next data row does not
+    fit in ``max_tokens`` (single oversized row or multi-row rowspan block),
+    raise with ``table_uid`` and ``row_index``.
     """
     if length_function(html) <= max_tokens:
         return [html]
