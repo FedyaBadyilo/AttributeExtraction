@@ -41,19 +41,7 @@ MODELS:
     seed: 42
     extra_body:
       chat_template_kwargs:
-        enable_thinking: false
-  vlm_bench_27b:
-    base_url: http://llm-sandbox-03.dev.dmz.cifrum.local:8081/v1
-    model: Qwen/Qwen3.6-27B-FP8
-    openai_api_key: EMPTY
-    temperature: 0.0
-    max_tokens: 16000
-    timeout: 1200
-    max_retries: 2
-    seed: 42
-    extra_body:
-      chat_template_kwargs:
-        enable_thinking: false
+        enable_thinking: true
 
 EMBEDDINGS:
   base_embedder:
