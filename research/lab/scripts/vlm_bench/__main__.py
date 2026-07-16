@@ -19,6 +19,7 @@ Full bench (then score separately)::
 from __future__ import annotations
 
 import argparse
+import logging
 import sys
 
 from infra.config import config_logger
@@ -60,6 +61,9 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     config_logger()
+    # Keep tqdm intact: HTTP client INFO lines otherwise rewrite the bar each request.
+    for noisy in ("httpx", "httpcore", "openai"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
     args = _parse_args(argv)
     output_dir = run_vlm_bench(
         model_key=args.model_key,
