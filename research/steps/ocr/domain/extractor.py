@@ -9,7 +9,9 @@ Applies four post-processing passes on top of DefaultStructureExtractor:
 from copy import deepcopy
 from typing import Optional
 
-from dedoc.data_structures import HierarchyLevel, LineWithMeta, UnstructuredDocument
+from dedoc.data_structures import Annotation, HierarchyLevel, LineWithMeta, UnstructuredDocument
+from dedoc.data_structures.concrete_annotations.attach_annotation import AttachAnnotation
+from dedoc.data_structures.concrete_annotations.table_annotation import TableAnnotation
 from dedoc.structure_extractors import DefaultStructureExtractor
 
 from research.steps.ocr.domain.patterns import RULE_PART_REGEX
@@ -176,5 +178,41 @@ class PostProcessedStructureExtractor(DefaultStructureExtractor):
             out.append(line)
         return out
 
-    def _select_annotations(self, annotations: list, start: int, end: int) -> list:
-        return super()._select_annotations(annotations, start, end)
+    @staticmethod
+    def _select_annotations(annotations: list, start: int, end: int) -> list:
+        """Slice annotations for a line segment, preserving table/attach types.
+
+        Dedoc's default implementation rebuilds table/attach annotations as generic
+        ``Annotation`` (``is_mergeable=True``). When several tables share one
+        ``rule_part`` line, ``AnnotationMerger`` then drops all but one overlapping
+        ``name="table"`` span. Keep concrete ``TableAnnotation`` /
+        ``AttachAnnotation`` so ``is_mergeable=False`` survives through split and
+        tree ``merge_annotations``.
+        """
+        assert start <= end
+        res: list[Annotation] = []
+        for annotation in annotations:
+            if annotation.name in (TableAnnotation.name, AttachAnnotation.name):
+                if start != 0:
+                    continue
+                if annotation.name == TableAnnotation.name:
+                    res.append(TableAnnotation(value=annotation.value, start=start, end=end))
+                else:
+                    res.append(
+                        AttachAnnotation(attach_uid=annotation.value, start=start, end=end)
+                    )
+                continue
+            if annotation.end > start and annotation.start <= end:
+                new_start = max(annotation.start, start) - start
+                new_end = min(annotation.end, end) - start
+                mergeable = getattr(annotation, "is_mergeable", True)
+                res.append(
+                    Annotation(
+                        start=new_start,
+                        end=new_end,
+                        value=annotation.value,
+                        name=annotation.name,
+                        is_mergeable=mergeable,
+                    )
+                )
+        return res

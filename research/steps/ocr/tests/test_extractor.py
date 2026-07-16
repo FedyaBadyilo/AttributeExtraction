@@ -46,6 +46,35 @@ class TestSplitRulePartLines:
         assert len(result) == 1
         assert result[0].line == "1."
 
+    def test_keeps_multiple_table_annotations_on_prefix(self):
+        """Two tables on one rule_part must both survive split as TableAnnotation.
+
+        Dedoc's stock _select_annotations rebuilds them as mergeable Annotation;
+        AnnotationMerger then drops all but one overlapping name=\"table\" span.
+        """
+        from dedoc.utils.annotation_merger import AnnotationMerger
+
+        text = "3.4.3 В целях обеспечения сервисного обслуживания"
+        line = make_line(text, line_type="rule_part", uid="r_dual")
+        line.annotations.extend(
+            [
+                TableAnnotation(value="header-table-uid", start=0, end=len(text)),
+                TableAnnotation(value="orphan-table-uid", start=0, end=len(text)),
+            ]
+        )
+        result = extractor._split_rule_part_lines([line])
+        assert len(result) == 2
+        prefix = result[0]
+        table_anns = [a for a in prefix.annotations if a.name == "table"]
+        assert len(table_anns) == 2
+        assert {a.value for a in table_anns} == {"header-table-uid", "orphan-table-uid"}
+        assert all(isinstance(a, TableAnnotation) for a in table_anns)
+        assert all(a.is_mergeable is False for a in table_anns)
+
+        merged = AnnotationMerger().merge_annotations(prefix.annotations, prefix.line)
+        merged_tables = [a for a in merged if a.name == "table"]
+        assert {a.value for a in merged_tables} == {"header-table-uid", "orphan-table-uid"}
+
 
 class TestFixAdjacentHeaderLevels:
     def test_lowers_level_2_of_header_following_higher_level_2(self):
