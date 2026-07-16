@@ -13,6 +13,7 @@ from tqdm import tqdm
 
 from infra.config.loader import get_config_and_env
 from infra.llm.openai import get_openai_llm
+from infra.llm_observability.langfuse import get_langfuse_handler
 from research.benchmarks.document_parsing.artifacts import (
     write_case_artifacts,
     write_json,
@@ -66,6 +67,8 @@ def _invoke_page(
     png_bytes: bytes,
     page_index: int,
     page_count: int,
+    case_id: str,
+    callbacks: list[Any] | None = None,
 ) -> tuple[str, dict[str, Any], float]:
     messages = [
         SystemMessage(content=SYSTEM_PROMPT),
@@ -79,8 +82,16 @@ def _invoke_page(
             ]
         ),
     ]
+    run_name = f"vlm_bench[{case_id}|p{page_index + 1}/{page_count}]"
+    invoke_kwargs: dict[str, Any] = {}
+    if callbacks:
+        invoke_kwargs["config"] = {
+            "callbacks": callbacks,
+            "run_name": run_name,
+            "metadata": {"langfuse_trace_name": run_name},
+        }
     started = time.perf_counter()
-    response = llm.invoke(messages)
+    response = llm.invoke(messages, **invoke_kwargs)
     elapsed = time.perf_counter() - started
     content = response.content if isinstance(response.content, str) else str(response.content)
     usage: dict[str, Any] = {}
@@ -101,6 +112,7 @@ def _run_case(
     model_key: str,
     model_name: str,
     dpi: int,
+    callbacks: list[Any] | None = None,
     progress: tqdm | None = None,
 ) -> None:
     pdf_path = resolve_repo_path(repo_root, case.input.path)
@@ -122,6 +134,8 @@ def _run_case(
             png_bytes=png_bytes,
             page_index=page_index,
             page_count=page_count,
+            case_id=case.case_id,
+            callbacks=callbacks,
         )
         raw_name = f"page-{page_index + 1:03d}.raw.md"
         page_markdowns.append(markdown)
@@ -253,6 +267,8 @@ def run_vlm_bench(
     )
 
     llm = get_openai_llm(model_key, pipeline_config)
+    langfuse_handler = get_langfuse_handler()
+    callbacks: list[Any] = [langfuse_handler] if langfuse_handler else []
 
     pending: list[tuple[BenchmarkCase, int]] = []
     skipped = 0
@@ -292,6 +308,7 @@ def run_vlm_bench(
                 model_key=model_key,
                 model_name=model_name,
                 dpi=dpi,
+                callbacks=callbacks,
                 progress=progress,
             )
 
