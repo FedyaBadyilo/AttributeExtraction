@@ -1,8 +1,9 @@
-"""Merge structure and table chunks by substituting table markdown into placeholders."""
+"""Merge structure and table chunks by substituting table HTML into placeholders."""
 
 from __future__ import annotations
 
 import logging
+import re
 from collections import defaultdict
 from typing import Any
 
@@ -19,18 +20,19 @@ from research.steps.retrieval.domain.models import ChunkHit, ChunkPayload
 logger = logging.getLogger(__name__)
 
 SCROLL_PAGE_SIZE = 100
-TABLE_GAP_MARKER = "| ... |"
+TABLE_GAP_MARKER = "<!-- ... -->"
+
+_TR_PATTERN = re.compile(r"<tr\b[^>]*>.*?</tr>", re.IGNORECASE | re.DOTALL)
 
 IndexedSplit = tuple[int, int, str]
 
 
 def _strip_table_header(content: str) -> str:
-    """Return table body without the header/separator block."""
-    lines = content.splitlines()
-    for i, line in enumerate(lines):
-        if line.startswith("| -"):
-            return "\n".join(lines[i + 1 :])
-    return content
+    """Return table HTML without the repeated header ``<tr>``."""
+    match = _TR_PATTERN.search(content)
+    if match is None:
+        return content
+    return content[: match.start()] + content[match.end() :]
 
 
 def _point_id(point: Any) -> int:
@@ -40,7 +42,7 @@ def _point_id(point: Any) -> int:
 
 
 def _join_splits_with_header_dedup(indexed_splits: list[IndexedSplit]) -> tuple[str, list[int]]:
-    """Join table splits with header dedup and gap markers between non-adjacent clusters."""
+    """Join table splits with header-row dedup and gap markers between non-adjacent clusters."""
     if not indexed_splits:
         return "", []
 
