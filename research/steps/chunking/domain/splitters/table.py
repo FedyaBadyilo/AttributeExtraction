@@ -1,41 +1,20 @@
-"""Splitters for structure and table chunks.
-
-Token count uses the embedder HuggingFace tokenizer (same model as ``EMBEDDINGS``).
-Structure text is split by separators; tables by HTML rows with header repeated in each part.
-Oversized rowspan atoms escalate: mid-span row partition, then mid-cell text split.
-"""
+"""HTML table splitting: rowspan-safe rows, mid-span, mid-cell, seams."""
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable
 from dataclasses import dataclass
-from functools import lru_cache
-
-from langchain_text_splitters import RecursiveCharacterTextSplitter
-from transformers import AutoTokenizer, PreTrainedTokenizerBase
 
 from research.steps.chunking.domain.models import TableSeam
-
-STRUCTURE_SEPARATORS = [
-    ".\n\n",
-    ";\n\n",
-    "\n\n",
-    ".\n",
-    ";\n",
-    "\n",
-    ". ",
-    "; ",
-    " ",
-]
-
-_TR_PATTERN = re.compile(r"<tr\b[^>]*>.*?</tr>", re.IGNORECASE | re.DOTALL)
-_CELL_OPEN_PATTERN = re.compile(r"<t[dh]\b([^>]*)>", re.IGNORECASE)
-_CELL_FULL_PATTERN = re.compile(
-    r"(<t[dh]\b[^>]*>)(.*?)(</t[dh]>)",
-    re.IGNORECASE | re.DOTALL,
+from research.steps.chunking.domain.splitters.structure import STRUCTURE_SEPARATORS
+from research.steps.chunking.domain.splitters.table_html import (
+    _SYNTHETIC_HEADER,
+    _close_rowspans,
+    _iter_cells,
+    _parse_table_rows,
+    _replace_cell_inner,
+    _wrap_table_chunk,
 )
-_ROWSPAN_ATTR_PATTERN = re.compile(r"""\browspan\s*=\s*(?:["'](\d+)["']|(\d+))""", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -44,84 +23,6 @@ class TableSplitPart:
 
     content: str
     seam_to_next: TableSeam | None = None
-
-
-@lru_cache(maxsize=4)
-def _load_tokenizer(model: str) -> PreTrainedTokenizerBase:
-    return AutoTokenizer.from_pretrained(model)
-
-
-def make_token_count_fn(
-    model: str,
-    *,
-    add_special_tokens: bool = True,
-) -> Callable[[str], int]:
-    """Build a cached token-count function using the embedder HuggingFace tokenizer."""
-    tokenizer = _load_tokenizer(model)
-    cache: dict[str, int] = {}
-
-    def count_tokens(text: str) -> int:
-        if not text.strip():
-            return 0
-        if text not in cache:
-            cache[text] = len(tokenizer.encode(text, add_special_tokens=add_special_tokens))
-        return cache[text]
-
-    return count_tokens
-
-
-def split_structure_text(
-    text: str,
-    max_tokens: int,
-    length_function: Callable[[str], int],
-) -> list[str]:
-    """Split structure text by separator hierarchy; size measured in tokens."""
-    splitter = RecursiveCharacterTextSplitter(
-        chunk_size=max_tokens,
-        chunk_overlap=0,
-        separators=STRUCTURE_SEPARATORS,
-        keep_separator="end",
-        length_function=length_function,
-    )
-    return splitter.split_text(text)
-
-
-def _parse_table_rows(html: str) -> list[str]:
-    return _TR_PATTERN.findall(html)
-
-
-def _row_rowspans(row_html: str) -> list[int]:
-    spans: list[int] = []
-    for attrs in _CELL_OPEN_PATTERN.findall(row_html):
-        match = _ROWSPAN_ATTR_PATTERN.search(attrs)
-        if match:
-            spans.append(int(match.group(1) or match.group(2)))
-        else:
-            spans.append(1)
-    return spans
-
-
-def _close_rowspans(rows: list[str], start: int, end: int) -> int:
-    """Extend ``end`` until every rowspan starting in ``[start, end]`` is closed."""
-    n = len(rows)
-    while True:
-        required = end
-        for i in range(start, end + 1):
-            for rowspan in _row_rowspans(rows[i]):
-                if rowspan < 1:
-                    raise ValueError(f"invalid rowspan={rowspan} in table row {i}")
-                required = max(required, i + rowspan - 1)
-        if required >= n:
-            raise ValueError(
-                f"rowspan extends past last table row (row_index={start}, required_end={required}, n_rows={n})"
-            )
-        if required == end:
-            return end
-        end = required
-
-
-def _wrap_table_chunk(header_row: str, data_rows: list[str]) -> str:
-    return "<table>" + header_row + "".join(data_rows) + "</table>"
 
 
 def _raise_split_failed(
@@ -137,14 +38,6 @@ def _raise_split_failed(
     )
 
 
-def _replace_cell_inner(row_html: str, cell_col: int, new_inner: str) -> str:
-    matches = list(_CELL_FULL_PATTERN.finditer(row_html))
-    if cell_col < 0 or cell_col >= len(matches):
-        raise ValueError(f"cell_col={cell_col} out of range for row with {len(matches)} cells")
-    match = matches[cell_col]
-    return row_html[: match.start(2)] + new_inner + row_html[match.end(2) :]
-
-
 def _split_row_mid_cell(
     header_row: str,
     row_html: str,
@@ -155,7 +48,7 @@ def _split_row_mid_cell(
     row_index: int,
 ) -> list[TableSplitPart]:
     """Split one oversized data row by cutting the longest cell's inner text."""
-    cells = list(_CELL_FULL_PATTERN.finditer(row_html))
+    cells = list(_iter_cells(row_html))
     if not cells:
         _raise_split_failed(
             table_uid=table_uid,
@@ -294,15 +187,12 @@ def _fill_missing_row_seams(parts: list[TableSplitPart]) -> list[TableSplitPart]
     return filled
 
 
-_SYNTHETIC_HEADER = "<tr></tr>"
-
-
 def _row_empty_longest_wrap_tokens(
     header_row: str,
     row_html: str,
     length_function: Callable[[str], int],
 ) -> int:
-    cells = list(_CELL_FULL_PATTERN.finditer(row_html))
+    cells = list(_iter_cells(row_html))
     if not cells:
         return length_function(_wrap_table_chunk(header_row, [row_html]))
     cell_col = max(range(len(cells)), key=lambda i: length_function(cells[i].group(2)))
