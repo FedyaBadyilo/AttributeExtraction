@@ -31,3 +31,28 @@ def test_strip_markdown_for_indexing_leaves_bare_placeholder() -> None:
     content = "before <attachment attach_123> after"
 
     assert strip_markdown_for_indexing(content) == content
+
+
+def test_strip_markdown_for_indexing_extracts_html_table_cell_text() -> None:
+    content = (
+        "<table>"
+        '<tr><td rowspan="2">A&amp;B</td><td>c</td></tr>'
+        "<tr><td>d &lt; e</td></tr>"
+        "</table>"
+    )
+
+    assert strip_markdown_for_indexing(content) == "A&B c\nd < e"
+
+
+def test_prepare_content_indexes_table_cells_only() -> None:
+    content = (
+        "<table>"
+        "<tr><td>col1</td><td>col2</td></tr>"
+        "<tr><td>a</td><td>b</td></tr>"
+        "</table>"
+    )
+    result = prepare_content_for_indexing(content, ["Section"])
+
+    assert result == "[Section]\ncol1 col2\na b"
+    assert "<table" not in result
+    assert "rowspan" not in result
