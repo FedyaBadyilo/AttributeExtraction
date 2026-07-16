@@ -3,7 +3,7 @@
 Accumulate headers (level_1=1) and list items (level_1=2) until body; on body emit one structure
 chunk and one chunk per table (subject to min_chunk_tokens). Structure chunks and table chunks are
 independent; each table is a separate chunk. Long chunks are split by max_chunk_tokens (structure by
-separators, tables by rows with header repeated).
+separators, HTML tables by rows with header ``<tr>`` repeated).
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from research.steps.chunking.domain.models import (
     StructureChunkMetadata,
     TableChunkMetadata,
 )
-from research.steps.chunking.domain.splitters import split_structure_text, split_table_markdown
+from research.steps.chunking.domain.splitters import split_structure_text, split_table_html
 from research.steps.markdown_formatting.domain.models import (
     FormattedDocument,
     FormattedNode,
@@ -166,7 +166,12 @@ class ChunkWalkerState:
         header_path = self._path_snapshot
         for uid in uids:
             html = table_html_by_uid.get(uid, "")
-            parts = split_table_markdown(html, self.max_chunk_tokens, self.token_count_fn)
+            parts = split_table_html(
+                html,
+                self.max_chunk_tokens,
+                self.token_count_fn,
+                table_uid=uid,
+            )
             for table_chunk_index, content in enumerate(parts):
                 self.chunks.append(
                     Chunk(

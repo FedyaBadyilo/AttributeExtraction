@@ -1,7 +1,7 @@
 """Splitters for structure and table chunks.
 
 Token count uses the embedder HuggingFace tokenizer (same model as ``EMBEDDINGS``).
-Structure text is split by separators; tables by rows with header repeated in each part.
+Structure text is split by separators; tables by HTML rows with header repeated in each part.
 """
 
 from __future__ import annotations
@@ -25,7 +25,9 @@ STRUCTURE_SEPARATORS = [
     " ",
 ]
 
-_TABLE_SEP_PATTERN = re.compile(r"^\|[\s\-|]+\|$")
+_TR_PATTERN = re.compile(r"<tr\b[^>]*>.*?</tr>", re.IGNORECASE | re.DOTALL)
+_CELL_OPEN_PATTERN = re.compile(r"<t[dh]\b([^>]*)>", re.IGNORECASE)
+_ROWSPAN_ATTR_PATTERN = re.compile(r"""\browspan\s*=\s*(?:["'](\d+)["']|(\d+))""", re.IGNORECASE)
 
 
 @lru_cache(maxsize=4)
@@ -68,45 +70,100 @@ def split_structure_text(
     return splitter.split_text(text)
 
 
-def split_table_markdown(
-    md: str,
+def _parse_table_rows(html: str) -> list[str]:
+    return _TR_PATTERN.findall(html)
+
+
+def _row_rowspans(row_html: str) -> list[int]:
+    spans: list[int] = []
+    for attrs in _CELL_OPEN_PATTERN.findall(row_html):
+        match = _ROWSPAN_ATTR_PATTERN.search(attrs)
+        if match:
+            spans.append(int(match.group(1) or match.group(2)))
+        else:
+            spans.append(1)
+    return spans
+
+
+def _close_rowspans(rows: list[str], start: int, end: int) -> int:
+    """Extend ``end`` until every rowspan starting in ``[start, end]`` is closed."""
+    n = len(rows)
+    while True:
+        required = end
+        for i in range(start, end + 1):
+            for rowspan in _row_rowspans(rows[i]):
+                if rowspan < 1:
+                    raise ValueError(f"invalid rowspan={rowspan} in table row {i}")
+                required = max(required, i + rowspan - 1)
+        if required >= n:
+            raise ValueError(
+                f"rowspan extends past last table row (row_index={start}, required_end={required}, n_rows={n})"
+            )
+        if required == end:
+            return end
+        end = required
+
+
+def _wrap_table_chunk(header_row: str, data_rows: list[str]) -> str:
+    return "<table>" + header_row + "".join(data_rows) + "</table>"
+
+
+def _raise_atom_too_large(
+    *,
+    table_uid: str,
+    row_index: int,
+    max_tokens: int,
+) -> None:
+    uid_part = f"table_uid={table_uid!r}, " if table_uid else ""
+    raise ValueError(
+        f"table HTML rowspan atom exceeds max_chunk_tokens "
+        f"({uid_part}row_index={row_index}, max_tokens={max_tokens})"
+    )
+
+
+def split_table_html(
+    html: str,
     max_tokens: int,
     length_function: Callable[[str], int],
+    *,
+    table_uid: str = "",
 ) -> list[str]:
-    """Split markdown table by data rows; header block is repeated in each part."""
-    lines = md.split("\n")
-    sep_index = None
-    for i, line in enumerate(lines):
-        if _TABLE_SEP_PATTERN.match(line):
-            sep_index = i
-            break
-    if sep_index is None:
-        return [md]
+    """Split HTML table by data rows; header ``<tr>`` is repeated in each part.
 
-    header_lines = lines[: sep_index + 1]
-    data_lines = lines[sep_index + 1 :]
-    header_block = "\n".join(header_lines)
+    Cuts only at rowspan-safe boundaries (approach A): after greedily taking the
+    furthest fitting closed block, never leave an open rowspan across a chunk
+    boundary. If the minimal rowspan atom starting at the next data row does not
+    fit in ``max_tokens``, raise with ``table_uid`` and ``row_index``.
+    """
+    if length_function(html) <= max_tokens:
+        return [html]
 
-    if length_function(md) <= max_tokens:
-        return [md]
+    rows = _parse_table_rows(html)
+    if len(rows) < 2:
+        _raise_atom_too_large(table_uid=table_uid, row_index=0, max_tokens=max_tokens)
+
+    header_row = rows[0]
+    data_rows = rows[1:]
+    n_data = len(data_rows)
 
     parts: list[str] = []
     start = 0
-    while start < len(data_lines):
-        end = start
-        part_lines: list[str] = []
-        while end < len(data_lines):
-            candidate = data_lines[start : end + 1]
-            part_text = header_block + "\n" + "\n".join(candidate)
+    while start < n_data:
+        best_end: int | None = None
+        cursor = start
+        while cursor < n_data:
+            closed_end = _close_rowspans(data_rows, start, cursor)
+            part_text = _wrap_table_chunk(header_row, data_rows[start : closed_end + 1])
             if length_function(part_text) <= max_tokens:
-                part_lines = candidate
-                end += 1
+                best_end = closed_end
+                cursor = closed_end + 1
             else:
                 break
-        if not part_lines:
-            part_lines = [data_lines[start]]
-            end = start + 1
-        part = header_block + "\n" + "\n".join(part_lines)
-        parts.append(part)
-        start = end
+
+        if best_end is None:
+            _raise_atom_too_large(table_uid=table_uid, row_index=start + 1, max_tokens=max_tokens)
+
+        parts.append(_wrap_table_chunk(header_row, data_rows[start : best_end + 1]))
+        start = best_end + 1
+
     return parts
