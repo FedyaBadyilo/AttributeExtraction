@@ -26,6 +26,16 @@ def test_table_seam_requires_cell_col_for_cell_kind() -> None:
         TableSeam(kind="cell")
 
 
+def test_table_seam_requires_cell_col_for_cols_kind() -> None:
+    seam = TableSeam(kind="cols", cell_col=3)
+    assert seam.kind == "cols"
+    assert seam.cell_col == 3
+    with pytest.raises(ValueError, match="cell_col"):
+        TableSeam(kind="cols")
+    with pytest.raises(ValueError, match="cell_col"):
+        TableSeam(kind="row", cell_col=0)
+
+
 def test_chunk_accepts_content_field() -> None:
     chunk = Chunk.model_validate(
         {

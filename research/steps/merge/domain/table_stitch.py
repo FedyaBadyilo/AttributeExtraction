@@ -52,6 +52,13 @@ def _cell_inner(row_html: str, cell_col: int) -> str:
     return matches[cell_col].group(2)
 
 
+def _concat_row_cells(left_row: str, right_row: str) -> str:
+    """Horizontally join two data rows by concatenating their cell streams."""
+    left_cells = [m.group(0) for m in _CELL_FULL_PATTERN.finditer(left_row)]
+    right_cells = [m.group(0) for m in _CELL_FULL_PATTERN.finditer(right_row)]
+    return "<tr>" + "".join(left_cells + right_cells) + "</tr>"
+
+
 def _wrap_table(header_row: str, data_rows: list[str]) -> str:
     return "<table>" + header_row + "".join(data_rows) + "</table>"
 
@@ -78,6 +85,11 @@ def _stitch_adjacent_cluster(cluster: list[IndexedSplit]) -> str:
             assert cell_col is not None
             merged_inner = _cell_inner(data_rows[-1], cell_col) + _cell_inner(next_data[0], cell_col)
             data_rows[-1] = _replace_cell_inner(data_rows[-1], cell_col, merged_inner)
+            data_rows.extend(next_data[1:])
+        elif seam is not None and seam.kind == "cols":
+            if not data_rows or not next_data:
+                raise ValueError("cols seam requires a data row on both sides")
+            data_rows[-1] = _concat_row_cells(data_rows[-1], next_data[0])
             data_rows.extend(next_data[1:])
         else:
             data_rows.extend(next_data)

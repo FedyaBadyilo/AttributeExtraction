@@ -2,7 +2,8 @@
 
 Token count uses the embedder HuggingFace tokenizer (same model as ``EMBEDDINGS``).
 Structure text is split by separators; tables by HTML rows with header repeated in each part.
-Oversized rowspan atoms escalate: mid-span row partition, then mid-cell text split.
+Oversized rowspan atoms escalate: mid-span row partition, then mid-cell text split,
+then mid-cols when a row skeleton is wider than the budget.
 """
 
 from research.steps.chunking.domain.splitters.structure import (

@@ -1,4 +1,4 @@
-"""HTML table splitting: rowspan-safe rows, mid-span, mid-cell, seams."""
+"""HTML table splitting: rowspan-safe rows, mid-span, mid-cell, mid-cols, seams."""
 
 from __future__ import annotations
 
@@ -9,10 +9,12 @@ from research.steps.chunking.domain.models import TableSeam
 from research.steps.chunking.domain.splitters.structure import STRUCTURE_SEPARATORS
 from research.steps.chunking.domain.splitters.table_html import (
     _SYNTHETIC_HEADER,
+    _cell_htmls,
     _close_rowspans,
     _iter_cells,
     _parse_table_rows,
     _replace_cell_inner,
+    _row_from_cells,
     _wrap_table_chunk,
 )
 
@@ -46,8 +48,13 @@ def _split_row_mid_cell(
     *,
     table_uid: str,
     row_index: int,
+    allow_cols: bool = True,
 ) -> list[TableSplitPart]:
-    """Split one oversized data row by cutting the longest cell's inner text."""
+    """Split one oversized data row by cutting the longest cell's inner text.
+
+    When the row wrapper still exceeds the budget after emptying the longest cell,
+    fall through to mid-cols (unless ``allow_cols`` is False — atomic one-cell fail).
+    """
     cells = list(_iter_cells(row_html))
     if not cells:
         _raise_split_failed(
@@ -61,6 +68,15 @@ def _split_row_mid_cell(
     cell_col = max(range(len(cells)), key=lambda i: length_function(cells[i].group(2)))
     empty_row = _replace_cell_inner(row_html, cell_col, "")
     if length_function(_wrap_table_chunk(header_row, [empty_row])) > max_tokens:
+        if allow_cols:
+            return _split_row_mid_cols(
+                header_row,
+                row_html,
+                max_tokens,
+                length_function,
+                table_uid=table_uid,
+                row_index=row_index,
+            )
         _raise_split_failed(
             table_uid=table_uid,
             row_index=row_index,
@@ -123,6 +139,77 @@ def _split_row_mid_cell(
     return parts
 
 
+def _split_row_mid_cols(
+    header_row: str,
+    row_html: str,
+    max_tokens: int,
+    length_function: Callable[[str], int],
+    *,
+    table_uid: str,
+    row_index: int,
+) -> list[TableSplitPart]:
+    """Split one oversized row into greedy cell bands; mid-cell inside a single-cell band."""
+    cell_htmls = _cell_htmls(row_html)
+    if not cell_htmls:
+        _raise_split_failed(
+            table_uid=table_uid,
+            row_index=row_index,
+            max_tokens=max_tokens,
+            reason="oversized row has no cells",
+        )
+        raise AssertionError("unreachable")
+
+    parts: list[TableSplitPart] = []
+    start = 0
+    n = len(cell_htmls)
+    while start < n:
+        best_end: int | None = None
+        for end in range(start + 1, n + 1):
+            band_row = _row_from_cells(cell_htmls[start:end])
+            if length_function(_wrap_table_chunk(header_row, [band_row])) <= max_tokens:
+                best_end = end
+            else:
+                break
+
+        if best_end is None:
+            one_row = _row_from_cells([cell_htmls[start]])
+            band_parts = _split_row_mid_cell(
+                header_row,
+                one_row,
+                max_tokens,
+                length_function,
+                table_uid=table_uid,
+                row_index=row_index,
+                allow_cols=False,
+            )
+            next_start = start + 1
+            if next_start < n:
+                last = band_parts[-1]
+                band_parts[-1] = TableSplitPart(
+                    content=last.content,
+                    seam_to_next=TableSeam(kind="cols", cell_col=next_start),
+                )
+            parts.extend(band_parts)
+            start = next_start
+            continue
+
+        band_row = _row_from_cells(cell_htmls[start:best_end])
+        seam = (
+            TableSeam(kind="cols", cell_col=best_end)
+            if best_end < n
+            else None
+        )
+        parts.append(
+            TableSplitPart(
+                content=_wrap_table_chunk(header_row, [band_row]),
+                seam_to_next=seam,
+            )
+        )
+        start = best_end
+
+    return parts
+
+
 def _split_oversized_atom(
     header_row: str,
     data_rows: list[str],
@@ -133,7 +220,7 @@ def _split_oversized_atom(
     *,
     table_uid: str,
 ) -> list[TableSplitPart]:
-    """Partition an oversized rowspan atom via mid-span, then mid-cell per row if needed."""
+    """Partition an oversized rowspan atom via mid-span, then mid-cell/mid-cols per row."""
     out: list[TableSplitPart] = []
     i = start
     while i <= atom_end:
@@ -228,8 +315,9 @@ def split_table_html(
     """Split HTML table by data rows; header ``<tr>`` is repeated in each part.
 
     Prefer rowspan-safe row cuts. If a minimal closed atom exceeds ``max_tokens``,
-    partition it mid-span (row groups without rowspan close), then mid-cell on any
-    single row that still exceeds the budget. Seams describe how adjacent parts join.
+    partition it mid-span, then mid-cell (and mid-cols when the row skeleton is too
+    wide) on any single row that still exceeds the budget. Seams describe how
+    adjacent parts join.
 
     When the first row is too large to use as a repeated header (no mid-cell budget
     left for data), demote all rows to data under a synthetic empty header.

@@ -142,6 +142,23 @@ def test_join_splits_cell_seam_concatenates_cell_text() -> None:
     assert ids == [0, 1]
 
 
+def test_join_splits_cols_seam_concatenates_cells_horizontally() -> None:
+    splits = [
+        _table_split(
+            0,
+            0,
+            "<tr><td>a</td><td>b</td></tr>",
+            seam_to_next=TableSeam(kind="cols", cell_col=2),
+        ),
+        _table_split(1, 1, "<tr><td>c</td><td>d</td></tr>"),
+    ]
+    text, ids = _join_splits_with_header_dedup(splits)
+    assert text.count("<table>") == 1
+    assert text.count(HEADER) == 1
+    assert "<tr><td>a</td><td>b</td><td>c</td><td>d</td></tr>" in text
+    assert ids == [0, 1]
+
+
 # --- build_merged_section ---
 
 

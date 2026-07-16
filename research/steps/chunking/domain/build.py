@@ -3,7 +3,7 @@
 Accumulate headers (level_1=1) and list items (level_1=2) until body; on body emit one structure
 chunk and one chunk per table (subject to min_chunk_tokens). Structure chunks and table chunks are
 independent; each table is a separate chunk. Long chunks are split by max_chunk_tokens (structure by
-separators, HTML tables by rowspan-safe rows / mid-span / mid-cell with ``seam_to_next``).
+separators, HTML tables by rowspan-safe rows / mid-span / mid-cell / mid-cols with ``seam_to_next``).
 """
 
 from __future__ import annotations

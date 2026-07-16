@@ -184,3 +184,39 @@ def test_split_table_html_demotes_oversized_header_then_mid_cell() -> None:
     text = "alpha. beta; gamma\ndelta"
     parts = split_structure_text(text, max_tokens=10, length_function=_char_count)
     assert len(parts) >= 2
+
+
+def test_split_table_html_mid_cols_on_wide_row() -> None:
+    """Many short cells: row skeleton exceeds budget → cols seams; stitch is lossless."""
+    cells = "".join(f"<td>c{i}</td>" for i in range(12))
+    table = f"<table><tr><td>h</td></tr><tr>{cells}</tr></table>"
+    wide_row = f"<tr>{cells}</tr>"
+    one = "<table><tr><td>h</td></tr>" + wide_row + "</table>"
+    # Budget fits header + a few cells, but not the full wide row.
+    max_tokens = len("<table><tr><td>h</td></tr><tr><td>c0</td><td>c1</td><td>c2</td></tr></table>")
+    assert _char_count(one) > max_tokens
+    parts = split_table_html(table, max_tokens=max_tokens, length_function=_char_count)
+    assert len(parts) >= 2
+    assert any(p.seam_to_next and p.seam_to_next.kind == "cols" for p in parts[:-1])
+    assert all(_char_count(p.content) <= max_tokens for p in parts)
+    joined = _join_parts(parts)
+    assert joined.count("<table>") == 1
+    for i in range(12):
+        assert f"<td>c{i}</td>" in joined
+
+
+def test_split_table_html_mid_cols_demoted_wide_header_row() -> None:
+    """Wide first row demotes, then mid-cols without failing."""
+    cells = "".join(f"<td>v{i}</td>" for i in range(20))
+    table = f"<table><tr>{cells}</tr><tr><td>x</td></tr></table>"
+    header_only = f"<table><tr>{cells}</tr></table>"
+    max_tokens = len("<table><tr></tr><tr><td>v0</td><td>v1</td><td>v2</td><td>v3</td></tr></table>")
+    assert _char_count(header_only) > max_tokens
+    parts = split_table_html(table, max_tokens=max_tokens, length_function=_char_count)
+    assert len(parts) >= 2
+    assert any(p.seam_to_next and p.seam_to_next.kind == "cols" for p in parts[:-1])
+    assert all(_char_count(p.content) <= max_tokens for p in parts)
+    joined = _join_parts(parts)
+    for i in range(20):
+        assert f"v{i}" in joined
+    assert "x" in joined

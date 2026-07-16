@@ -14,20 +14,26 @@ ROOT_HEADER_LABEL = "Титульный лист"
 class TableSeam(BaseModel):
     """How this table split joins to the next ``table_chunk_index`` when adjacent."""
 
-    kind: Literal["row", "span", "cell"] = Field(
-        description="Join recipe: concat data rows (row/span) or merge one cell's text (cell)",
+    kind: Literal["row", "span", "cell", "cols"] = Field(
+        description=(
+            "Join recipe: concat data rows (row/span), merge one cell's text (cell), "
+            "or concat cell streams in one row (cols)"
+        ),
     )
     cell_col: int | None = Field(
         default=None,
-        description="0-based <td>/<th> index within the data row; required when kind=cell",
+        description=(
+            "0-based <td>/<th> index within the data row; required when kind=cell "
+            "(which cell to merge) or kind=cols (first cell index of the right band)"
+        ),
     )
 
     @model_validator(mode="after")
     def _cell_col_required_for_cell(self) -> "TableSeam":
-        if self.kind == "cell" and self.cell_col is None:
-            raise ValueError("cell_col is required when kind='cell'")
-        if self.kind != "cell" and self.cell_col is not None:
-            raise ValueError("cell_col is only allowed when kind='cell'")
+        if self.kind in ("cell", "cols") and self.cell_col is None:
+            raise ValueError(f"cell_col is required when kind={self.kind!r}")
+        if self.kind not in ("cell", "cols") and self.cell_col is not None:
+            raise ValueError("cell_col is only allowed when kind is 'cell' or 'cols'")
         return self
 
 

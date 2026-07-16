@@ -66,3 +66,17 @@ def _replace_cell_inner(row_html: str, cell_col: int, new_inner: str) -> str:
         raise ValueError(f"cell_col={cell_col} out of range for row with {len(matches)} cells")
     match = matches[cell_col]
     return row_html[: match.start(2)] + new_inner + row_html[match.end(2) :]
+
+
+def _cell_htmls(row_html: str) -> list[str]:
+    """Full ``<td>…</td>`` / ``<th>…</th>`` strings in document order."""
+    return [match.group(0) for match in _iter_cells(row_html)]
+
+
+def _row_from_cells(cell_htmls: list[str]) -> str:
+    return "<tr>" + "".join(cell_htmls) + "</tr>"
+
+
+def _concat_row_cells(left_row: str, right_row: str) -> str:
+    """Horizontally join two data rows by concatenating their cell streams."""
+    return _row_from_cells(_cell_htmls(left_row) + _cell_htmls(right_row))
