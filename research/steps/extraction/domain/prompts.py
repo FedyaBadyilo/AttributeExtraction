@@ -23,9 +23,8 @@ does not mean this one does too. If no source label matches this attribute's nam
 Extracting null is **always safer** than assigning a value to the wrong attribute.
 
 # Table format
-Tables use markdown with a row index in the first column (0 = header row).
-<!-- merged r=ROW c=COL --> means this cell has the same content as cell at row ROW, column COL (0-based, excluding the index column).
-A table may be split across chunks; each part repeats the header (row 0) but data rows keep their original numbers.
+Tables are HTML with `rowspan` / `colspan`.
+**Quote from tables:** if the answer is a single cell, quote its text only; if it spans several cells, you may quote an HTML fragment that keeps the relevant tags.
 """
 
 EXECUTION_VARIANT_SYSTEM_SUPPLEMENT = """
