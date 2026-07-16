@@ -294,6 +294,40 @@ def _fill_missing_row_seams(parts: list[TableSplitPart]) -> list[TableSplitPart]
     return filled
 
 
+_SYNTHETIC_HEADER = "<tr></tr>"
+
+
+def _row_empty_longest_wrap_tokens(
+    header_row: str,
+    row_html: str,
+    length_function: Callable[[str], int],
+) -> int:
+    cells = list(_CELL_FULL_PATTERN.finditer(row_html))
+    if not cells:
+        return length_function(_wrap_table_chunk(header_row, [row_html]))
+    cell_col = max(range(len(cells)), key=lambda i: length_function(cells[i].group(2)))
+    empty_row = _replace_cell_inner(row_html, cell_col, "")
+    return length_function(_wrap_table_chunk(header_row, [empty_row]))
+
+
+def _should_demote_header(
+    header_row: str,
+    data_rows: list[str],
+    max_tokens: int,
+    length_function: Callable[[str], int],
+) -> bool:
+    """True when the repeated header leaves no mid-cell budget for an oversized row."""
+    if length_function(_wrap_table_chunk(header_row, [])) > max_tokens:
+        return True
+    for row_html in data_rows:
+        full = length_function(_wrap_table_chunk(header_row, [row_html]))
+        if full <= max_tokens:
+            continue
+        if _row_empty_longest_wrap_tokens(header_row, row_html, length_function) > max_tokens:
+            return True
+    return False
+
+
 def split_table_html(
     html: str,
     max_tokens: int,
@@ -306,6 +340,9 @@ def split_table_html(
     Prefer rowspan-safe row cuts. If a minimal closed atom exceeds ``max_tokens``,
     partition it mid-span (row groups without rowspan close), then mid-cell on any
     single row that still exceeds the budget. Seams describe how adjacent parts join.
+
+    When the first row is too large to use as a repeated header (no mid-cell budget
+    left for data), demote all rows to data under a synthetic empty header.
     """
     if length_function(html) <= max_tokens:
         return [TableSplitPart(content=html, seam_to_next=None)]
@@ -318,6 +355,7 @@ def split_table_html(
             max_tokens=max_tokens,
             reason="no table rows",
         )
+        raise AssertionError("unreachable")
 
     if len(rows) == 1:
         return _fill_missing_row_seams(
@@ -333,6 +371,10 @@ def split_table_html(
 
     header_row = rows[0]
     data_rows = rows[1:]
+    if _should_demote_header(header_row, data_rows, max_tokens, length_function):
+        header_row = _SYNTHETIC_HEADER
+        data_rows = rows
+
     n_data = len(data_rows)
 
     parts: list[TableSplitPart] = []

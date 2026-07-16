@@ -163,7 +163,24 @@ def test_split_table_html_mid_cell_roundtrip_notes_style() -> None:
     assert joined.count("<table>") == 1
 
 
-def test_split_structure_text_respects_token_limit() -> None:
+def test_split_table_html_demotes_oversized_header_then_mid_cell() -> None:
+    """Title-like tables put fat text in row 0; demote header and mid-cell it."""
+    fat = "Title block. " * 40  # long header cell
+    table = (
+        "<table>"
+        f"<tr><td></td><td></td><td rowspan=\"2\">{fat}</td></tr>"
+        "<tr><td></td><td></td></tr>"
+        "</table>"
+    )
+    header_only = "<table>" + f"<tr><td></td><td></td><td rowspan=\"2\">{fat}</td></tr>" + "</table>"
+    assert _char_count(header_only) > 200
+    parts = split_table_html(table, max_tokens=200, length_function=_char_count)
+    assert len(parts) >= 2
+    assert any(p.seam_to_next and p.seam_to_next.kind == "cell" for p in parts[:-1])
+    joined = _join_parts(parts)
+    assert fat in joined
+    assert all(_char_count(p.content) <= 200 for p in parts)
+
     text = "alpha. beta; gamma\ndelta"
     parts = split_structure_text(text, max_tokens=10, length_function=_char_count)
     assert len(parts) >= 2
