@@ -57,6 +57,26 @@ def test_split_table_html_keeps_rowspan_atom_together() -> None:
     assert parts[1].startswith("<table>" + header)
 
 
+def test_split_table_html_fail_fast_on_single_oversized_row() -> None:
+    table = (
+        "<table>"
+        "<tr><td>h</td></tr>"
+        "<tr><td>this-row-is-intentionally-long-xxxxxxxx</td></tr>"
+        "<tr><td>short</td></tr>"
+        "</table>"
+    )
+    header = "<tr><td>h</td></tr>"
+    long_row = "<tr><td>this-row-is-intentionally-long-xxxxxxxx</td></tr>"
+    one = "<table>" + header + long_row + "</table>"
+    with pytest.raises(ValueError, match=r"table_uid='t-uid'.*row_index=1"):
+        split_table_html(
+            table,
+            max_tokens=len(one) - 1,
+            length_function=_char_count,
+            table_uid="t-uid",
+        )
+
+
 def test_split_table_html_fail_fast_when_rowspan_atom_exceeds_budget() -> None:
     table = (
         "<table>"
