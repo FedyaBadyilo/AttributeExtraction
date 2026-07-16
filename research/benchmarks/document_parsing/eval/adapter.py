@@ -25,7 +25,10 @@ from research.benchmarks.document_parsing.manifest import (
     compute_dataset_digest_from_references,
 )
 from research.benchmarks.document_parsing.models import BenchmarkManifest
-from research.benchmarks.document_parsing.scoring import score_document
+from research.benchmarks.document_parsing.scoring import (
+    prediction_for_scoring,
+    score_prepared_document,
+)
 
 _DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
 
@@ -104,10 +107,17 @@ def _score_into_snapshot(
             prediction_path = raw_path if raw_path.is_file() else existing_canonical_path
             raw_prediction = prediction_path.read_text(encoding="utf-8")
             raw_ground_truth = (case_dir / "gt.md").read_text(encoding="utf-8")
-            canonical_pred, canonical_gt = canonicalize_pair(
+            scoring_pred, table_parse_error = prediction_for_scoring(
                 raw_prediction, raw_ground_truth
             )
-            scores = score_document(canonical_pred, canonical_gt)
+            scores = score_prepared_document(
+                scoring_pred,
+                raw_ground_truth,
+                table_parse_error=table_parse_error,
+            )
+            canonical_pred, canonical_gt = canonicalize_pair(
+                scoring_pred, raw_ground_truth
+            )
 
             canonical_pred_path = case_dir / "pred.canonical.md"
             canonical_gt_path = case_dir / "gt.canonical.md"
@@ -178,6 +188,9 @@ def _macro_metrics(records: list[CaseEvalRecord]) -> dict[str, float]:
             [record.scores.structure.ast_similarity for record in records]
         ),
         "case_count": float(count),
+        "table_parse_error_count": float(
+            sum(record.scores.table_parse_error is not None for record in records)
+        ),
     }
 
 

@@ -66,3 +66,4 @@ class DocumentScores(ScoreModel):
     text: TextScores
     tables: TableScores
     structure: StructureScores
+    table_parse_error: str | None = None
