@@ -8,8 +8,8 @@ from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
-# Current research dataset: ukidim.
-PROCESSED_DIR = Path(__file__).resolve().parent / "processed" / "ukidim"
+# Current research dataset: nsi (processed/).
+PROCESSED_DIR = Path(__file__).resolve().parent / "processed"
 EXAMPLES_MANIFEST_FILENAME = "examples_manifest.json"
 CLASS_ATTRIBUTE_SETS_FILENAME = "class_attribute_sets.json"
 GROUND_TRUTH_FILENAME = "ground_truth.jsonl"
@@ -17,7 +17,7 @@ RAG_LABELS_DIR = Path(__file__).resolve().parent / "processed" / "rag_labels"
 
 # Flat directory that contains all raw PDF files for the current dataset.
 # PDFs are identified by ``pdf_filename`` from examples_manifest.json.
-RAW_PDF_DIR = _REPO_ROOT / "data.local" / "input_data_ukidim" / "pdf"
+RAW_PDF_DIR = _REPO_ROOT / "data.local" / "input_data_raw"
 
 
 def load_examples_manifest() -> list[dict]:
