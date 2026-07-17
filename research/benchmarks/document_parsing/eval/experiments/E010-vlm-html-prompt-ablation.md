@@ -91,6 +91,7 @@ Digest тот же `dfb7c234…`, `case_count=24`, contract `2.0`.
 | F one-table | `27f58ab0427a49ab82b1d92451edf9c9` | one grid → one table | 0.912634 | 0.557224 | 0.571601 | 0.892894 | 0.486351 | 0.629167 | 6 |
 | G skeleton | `dbc77833e0364be997a9e6c449c27e33` | HTML shape example | 0.906580 | 0.575553 | 0.600346 | 0.875227 | 0.616970 | 0.636111 | 3 |
 | H temp 0.7 | `8dacc28a365b4842bf9525481a505845` | baseline + T=0.7 | 0.892947 | 0.601398 | 0.615768 | 0.867282 | 0.584415 | 0.546474 | 3 |
+| Z combo A+G+H | `193875cad49a4976bc969ad2e4a28573` | anti-pipe+skeleton, T=0.7 | 0.912020 | 0.565576 | 0.580860 | 0.901264 | 0.582059 | 0.583333 | 3 |
 
 Δ vs E009-B (macro):
 
@@ -104,6 +105,7 @@ Digest тот же `dfb7c234…`, `case_count=24`, contract `2.0`.
 | F | +0.0586 | +0.0001 | 0 | +3 | −0.0069 |
 | G | +0.0526 | +0.0185 | +0.0287 | 0 | 0 |
 | H | +0.0389 | +0.0443 | +0.0442 | 0 | −0.0896 |
+| Z | +0.0580 | +0.0085 | +0.0093 | 0 | −0.0528 |
 
 ## 4. Interpretation
 
@@ -130,31 +132,47 @@ Digest тот же `dfb7c234…`, `case_count=24`, contract `2.0`.
 
 **В комбо Z:** A + G (промпт) + H (`temperature=0.7`). B–F не тащим.
 
-**Статус интерпретации.** Три независимых рычага подтвердились точечно;
-остальные — нет или вредны. Нужен Z-прогон и case-check, не суммируется ли
-вред (лишняя таблица G, heading H, parse_error A).
+**Статус интерпретации (после Z).** Z даёт лучший `token_f1` (+0.058), но
+`teds` только +0.009 vs E009-B и **ниже** лучших одиночных A (+0.039) и H
+(+0.044). Комбо не аддитивно: на belimo пропадает выигрыш H (снова нет
+HTML-таблицы); born-digital и completeness держатся. Итого — рычаги
+подтверждены по отдельности, полный A+G+H как default не оправдан.
 
 ## 5. Error analysis
 
 Фокус-кейсы E009 (pipe / runaway / chrome / merges):
 
-| case | E009-B | A | G | H | Комментарий |
-| --- | --- | --- | --- | --- | --- |
-| `tu-born-digital` | pipe, teds 0 | **HTML 0.935** | **HTML 0.935** | pipe 0 | A/G бьют формат; H нет |
-| `standard-gost` | pipe 0 | HTML но pe/ demote 0 | HTML 0.106 | pipe 0 | A/G лучше формата; качество сетки слабое |
-| `catalog-belimo` | pipe 0 | pipe 0 | pipe 0 | **HTML 0.802** | только H |
-| `extract-completeness` | runaway, tf1 0.05 | runaway | **tf1 0.98** (+ложная table) | **tf1 0.96**, pred=0 | G/H анти-loop; A нет |
-| tech / variants | pe | pe | pe | pe | rectangular (B) не закрыл merges |
-| `tu-mixed` chrome | pe / teds 1* | teds 0 | teds 1 | teds 1 | D не помог; A регресс на mixed |
-| `spec-kur0130` | 3 tables, 0.112 | 0.112 | 0.112 | 0.112 | F не сдвинул fragmentation |
+| case | E009-B | A | G | H | Z | Комментарий |
+| --- | --- | --- | --- | --- | --- | --- |
+| `tu-born-digital` | pipe, teds 0 | **HTML 0.935** | **HTML 0.935** | pipe 0 | **HTML 0.935** | A/G/Z |
+| `standard-gost` | pipe 0 | HTML+pe 0 | HTML 0.106 | pipe 0 | HTML+pe 0 | формат лучше, сетка слабая |
+| `catalog-belimo` | pipe 0 | pipe 0 | pipe 0 | **HTML 0.802** | нет table 0 | H уникален; Z теряет |
+| `extract-completeness` | runaway, tf1 0.05 | runaway | **tf1 0.98** (+ложная table) | **tf1 0.96**, pred=0 | **tf1 0.96**, pred=0 | G/H/Z; Z без ложной table |
+| tech / variants | pe | pe | pe | pe | pe | merges не закрыты |
+| `tu-mixed` chrome | pe | teds 0 | teds 1 | teds 1 | teds 0 | D не помог; Z как A |
+| `spec-kur0130` | 0.112 | 0.112 | 0.112 | 0.112 | (не сдвинут) | F не помог |
 
-\*у E009-B на mixed `table_parse_error`, но scorer всё ещё даёт высокий
-`teds` после demote-пути / pairing — смотреть pe-список.
-
-Итог по классам: **pipe-format** → A/G; **runaway** → G/H (не C);
-**catalog layout** → H; **ragged merges / chrome / fragmentation** —
-одиночными правилами не закрыты.
+Итог по классам: **pipe-format** → A/G/Z; **runaway** → G/H/Z (не C);
+**catalog layout** → только H; **ragged merges / chrome / fragmentation** —
+одиночными правилами не закрыты. Z смешивает сильные стороны A/G с
+sampling H, но **не сохраняет** belimo-выигрыш H.
 
 ## 6. Conclusion
 
+Абляция показала три рабочих рычага против format-noise E009-B: **A**
+(anti-pipe), **G** (skeleton), **H** (`temperature=0.7`). B–F не
+оправдали цель или вредны. Комбо Z (A+G+H) улучшает текст и держит
+born-digital/completeness, но **не** превосходит лучшие одиночные по
+`teds` и теряет belimo HTML от H. Гипотеза «классовые правки бьют свои
+дыры» — частично подтверждена; гипотеза «комбо ≥ лучших одиночных» —
+нет.
+
 ## 7. Decision
+
+**Adopt выборочно, не полный Z:** для HTML-VLM path — `e010-anti-pipe` или
+`e010-skeleton` (или их объединение) при необходимости формата; отдельно
+рассмотреть `temperature=0.7` как анти-loop / catalog рычаг (с контролем
+`heading_f1`). **Не adopt** B/C/D/E/F. Следующий шаг — не наращивать
+правила промпта; точечно router/postprocess на merges/chrome и решить,
+какой одиночный default (A vs G vs H) брать в следующий bench без
+обязательного стека всех трёх.
