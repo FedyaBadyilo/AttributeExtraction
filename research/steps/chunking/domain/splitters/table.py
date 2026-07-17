@@ -67,7 +67,11 @@ def _split_row_mid_cell(
 
     cell_col = max(range(len(cells)), key=lambda i: length_function(cells[i].group(2)))
     empty_row = _replace_cell_inner(row_html, cell_col, "")
-    if length_function(_wrap_table_chunk(header_row, [empty_row])) > max_tokens:
+    empty_wrap = length_function(_wrap_table_chunk(header_row, [empty_row]))
+    inner = cells[cell_col].group(2)
+    # Empty longest cell at/over budget leaves no room for content → mid-cols.
+    # (`== max_tokens` used to skip mid-cols and then fail on the first char.)
+    if empty_wrap > max_tokens or (inner and empty_wrap >= max_tokens):
         if allow_cols:
             return _split_row_mid_cols(
                 header_row,
@@ -83,8 +87,6 @@ def _split_row_mid_cell(
             max_tokens=max_tokens,
             reason="header+row wrapper exceeds max_chunk_tokens",
         )
-
-    inner = cells[cell_col].group(2)
 
     def wrap_len(frag: str) -> int:
         return length_function(
@@ -106,6 +108,15 @@ def _split_row_mid_cell(
             else:
                 hi = mid - 1
         if best is None:
+            if allow_cols:
+                return _split_row_mid_cols(
+                    header_row,
+                    row_html,
+                    max_tokens,
+                    length_function,
+                    table_uid=table_uid,
+                    row_index=row_index,
+                )
             _raise_split_failed(
                 table_uid=table_uid,
                 row_index=row_index,

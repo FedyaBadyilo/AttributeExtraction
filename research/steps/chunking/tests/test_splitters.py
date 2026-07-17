@@ -205,6 +205,29 @@ def test_split_table_html_mid_cols_on_wide_row() -> None:
         assert f"<td>c{i}</td>" in joined
 
 
+def test_split_table_html_mid_cols_when_empty_wrap_equals_budget() -> None:
+    """Empty-longest wrap == max_tokens must fall through to mid-cols, not fail mid-cell."""
+    header_cells = "".join(f"<td>H{i}</td>" for i in range(8))
+    # Wide data row: emptying the longest cell lands exactly on the budget.
+    data_cells = "".join(f"<td>d{i}</td>" for i in range(7)) + "<td>VALUE</td>"
+    table = f"<table><tr>{header_cells}</tr><tr>{data_cells}</tr></table>"
+    empty_longest = (
+        f"<table><tr>{header_cells}</tr><tr>"
+        + "".join(f"<td>d{i}</td>" for i in range(7))
+        + "<td></td></tr></table>"
+    )
+    max_tokens = _char_count(empty_longest)
+    assert _char_count(table) > max_tokens
+    parts = split_table_html(table, max_tokens=max_tokens, length_function=_char_count)
+    assert len(parts) >= 2
+    assert any(p.seam_to_next and p.seam_to_next.kind == "cols" for p in parts[:-1])
+    assert all(_char_count(p.content) <= max_tokens for p in parts)
+    joined = _join_parts(parts)
+    assert "VALUE" in joined
+    for i in range(7):
+        assert f"d{i}" in joined
+
+
 def test_split_table_html_mid_cols_demoted_wide_header_row() -> None:
     """Wide first row demotes, then mid-cols without failing."""
     cells = "".join(f"<td>v{i}</td>" for i in range(20))
