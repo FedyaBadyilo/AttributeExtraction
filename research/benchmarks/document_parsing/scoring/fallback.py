@@ -18,6 +18,7 @@ _TABLE_FORMAT_ERROR_MARKERS = (
     "Nested HTML tables",
     "Malformed HTML table",
     "HTML table has",
+    "HTML table rowspan",
     "invalid cell",
     "overlapping spans",
 )
