@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-PROMPT_VERSION = "e010-chrome-not-table"
+PROMPT_VERSION = "e010-no-br"
 
 SYSTEM_PROMPT = """\
 You are a document transcription assistant for technical Russian/English PDFs.
@@ -21,6 +21,7 @@ Rules:
     do not emit covered <td> slots and do not duplicate merged text.
   - Empty cells are <td></td>. Empty ≠ merge: use rowspan/colspan only when the
     page shows a real merged cell (one frame / no inner borders).
+  - Inside <td>, collapse line breaks to spaces; do not emit <br> or <br/>.
   - Escape &, <, > in cell text as &amp;, &lt;, &gt;.
   - Table captions that sit outside the grid stay as Markdown lines above <table>;
     text inside the grid stays in <td>.
@@ -30,7 +31,6 @@ Rules:
 Ignore (do not transcribe):
 - GOST page frame and title block / штамп: fields like «Изм. / Лист / № докум. / Подп. / Дата»,
   «Лист N», inventory numbers, signatures and dates inside the frame, decorative frame lines.
-  Do not emit page frame / stamp / chrome as a <table>, even if it looks grid-like.
 - Headers/footers and other repeating page chrome that is not document body content.
 - Handwritten marks, signatures, and handwritten corrections.
 - Text inside figures/schematics/drawings (axis labels, terminal marks on a diagram, dimensions
