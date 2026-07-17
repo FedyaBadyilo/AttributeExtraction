@@ -8,7 +8,7 @@ from research.benchmarks.document_parsing.scoring import score_structure
 
 
 def test_perfect_structure_scores() -> None:
-    markdown = "# A\n\nParagraph\n\n- one\n- two\n\n| H |\n| --- |\n| x |"
+    markdown = "# A\n\nParagraph\n\n- one\n- two\n\n<table><tr><td>H</td></tr><tr><td>x</td></tr></table>"
 
     scores = score_structure(markdown, markdown)
 
@@ -18,8 +18,11 @@ def test_perfect_structure_scores() -> None:
 
 
 def test_count_similarity_uses_min_over_max() -> None:
-    pred = "# A\n# B\n# C\n\n| H |\n| --- |\n| x |\n| y |"
-    gt = "# A\n# B\n\n| H |\n| --- |\n| x |"
+    pred = (
+        "# A\n# B\n# C\n\n"
+        "<table><tr><td>H</td></tr><tr><td>x</td></tr><tr><td>y</td></tr></table>"
+    )
+    gt = "# A\n# B\n\n<table><tr><td>H</td></tr><tr><td>x</td></tr></table>"
 
     scores = score_structure(pred, gt)
 
@@ -28,7 +31,9 @@ def test_count_similarity_uses_min_over_max() -> None:
     assert level_one.gt == 2
     assert level_one.delta == 1
     assert level_one.similarity == pytest.approx(2 / 3)
-    assert scores.counts.data_rows.similarity == pytest.approx(1 / 2)
+    assert scores.counts.data_rows.pred == 3
+    assert scores.counts.data_rows.gt == 2
+    assert scores.counts.data_rows.similarity == pytest.approx(2 / 3)
 
 
 def test_heading_sequence_f1_uses_ordered_lcs() -> None:
@@ -53,8 +58,8 @@ def test_heading_match_includes_level_and_normalized_title() -> None:
 
 
 def test_ast_ignores_all_leaf_text() -> None:
-    pred = "# Completely different\n\nDifferent paragraph\n\n| X |\n| --- |\n| y |"
-    gt = "# Title\n\nBody\n\n| Header |\n| --- |\n| value |"
+    pred = "# Completely different\n\nDifferent paragraph\n\n<table><tr><td>X</td></tr><tr><td>y</td></tr></table>"
+    gt = "# Title\n\nBody\n\n<table><tr><td>Header</td></tr><tr><td>value</td></tr></table>"
 
     scores = score_structure(pred, gt)
 
@@ -76,18 +81,26 @@ def test_ast_recognizes_hierarchical_numbered_list_markers() -> None:
     assert paragraph.ast_similarity < 1.0
 
 
-def test_headerless_table_rows_are_all_data_rows() -> None:
-    headerless = "| a | b |\n| c | d |"
-    headerful = "| a | b |\n| --- | --- |\n| c | d |"
+def test_ast_encodes_cell_spans() -> None:
+    spanned = '<table><tr><td rowspan="2">A</td><td>B</td></tr><tr><td>C</td></tr></table>'
+    rectangular = (
+        "<table><tr><td>A</td><td>B</td></tr><tr><td>A</td><td>C</td></tr></table>"
+    )
 
-    headerless_scores = score_structure(headerless, headerless)
-    mismatch_scores = score_structure(headerful, headerless)
+    same = score_structure(spanned, spanned)
+    mismatch = score_structure(spanned, rectangular)
 
-    assert headerless_scores.counts.data_rows.pred == 2
-    assert headerless_scores.counts.data_rows.gt == 2
-    assert mismatch_scores.counts.data_rows.pred == 1
-    assert mismatch_scores.counts.data_rows.gt == 2
-    assert mismatch_scores.ast_similarity < 1.0
+    assert same.ast_similarity == 1.0
+    assert mismatch.ast_similarity < 1.0
+
+
+def test_all_table_rows_count_as_data_rows() -> None:
+    table = "<table><tr><td>a</td><td>b</td></tr><tr><td>c</td><td>d</td></tr></table>"
+
+    scores = score_structure(table, table)
+
+    assert scores.counts.data_rows.pred == 2
+    assert scores.counts.data_rows.gt == 2
 
 
 def test_no_headings_has_perfect_heading_f1() -> None:

@@ -8,8 +8,8 @@ from research.benchmarks.document_parsing.scoring import score_text
 
 
 def test_perfect_match_after_canonicalization() -> None:
-    pred = "# **Елка**\n\n| 0 | A |\n| --- | --- |\n| 1 | B |"
-    gt = "# Ёлка\n\n| A |\n| --- |\n| B |"
+    pred = "# **Елка**\n\n<table><tr><td>A</td></tr><tr><td>B</td></tr></table>"
+    gt = "# Ёлка\n\n<table><tr><td>A</td></tr><tr><td>B</td></tr></table>"
 
     scores = score_text(pred, gt)
 
@@ -58,9 +58,9 @@ def test_wer_above_one_clamps_to_zero() -> None:
     assert scores.wer == 0.0
 
 
-def test_table_multiline_is_flattened_for_text_metrics() -> None:
-    pred = "| 0 | key | line 1 line 2 |\n| --- | --- | --- |"
-    gt = "| key | line 1<br>line 2 |"
+def test_table_whitespace_is_flattened_for_text_metrics() -> None:
+    pred = "<table><tr><td>key</td><td>line 1 line 2</td></tr></table>"
+    gt = "<table><tr><td>key</td><td>line 1<br>line 2</td></tr></table>"
 
     scores = score_text(pred, gt)
 

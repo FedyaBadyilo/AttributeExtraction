@@ -8,10 +8,10 @@ from apted import APTED, Config
 from pydantic import BaseModel, ConfigDict, Field
 
 from research.benchmarks.document_parsing.canonicalize import (
-    PipeTable,
+    HtmlTable,
     canonicalize_pair,
     normalize_inline_text,
-    parse_pipe_tables,
+    parse_html_tables,
 )
 from research.benchmarks.document_parsing.scoring.models import (
     CountComparison,
@@ -47,7 +47,7 @@ def _comparison(pred: int, gt: int) -> CountComparison:
 
 def _headings(markdown: str) -> list[tuple[int, str]]:
     table_lines: set[int] = set()
-    for table in parse_pipe_tables(markdown):
+    for table in parse_html_tables(markdown):
         table_lines.update(range(table.start_line, table.end_line))
     result: list[tuple[int, str]] = []
     for line_number, line in enumerate(markdown.splitlines()):
@@ -93,12 +93,14 @@ def _sequence_scores(
     )
 
 
-def _append_table_ast(parent: _AstNode, table: PipeTable) -> None:
+def _append_table_ast(parent: _AstNode, table: HtmlTable) -> None:
     table_node = _AstNode(label="table")
-    for row_index, row in enumerate(table.rows):
-        row_kind = "header" if table.has_header and row_index == 0 else "body"
-        row_node = _AstNode(label=f"row:{row_kind}")
-        row_node.children.extend(_AstNode(label="column") for _ in row)
+    for row in table.rows:
+        row_node = _AstNode(label="row:body")
+        for cell in row:
+            row_node.children.append(
+                _AstNode(label=f"column:{cell.rowspan}x{cell.colspan}")
+            )
         table_node.children.append(row_node)
     parent.children.append(table_node)
 
@@ -126,7 +128,7 @@ def _append_list_ast(parent: _AstNode, items: list[tuple[int, bool]]) -> None:
 
 def _build_ast(markdown: str) -> _AstNode:
     lines = markdown.splitlines()
-    tables = parse_pipe_tables(markdown)
+    tables = parse_html_tables(markdown)
     table_by_start = {table.start_line: table for table in tables}
     root = _AstNode(label="document")
     heading_stack: list[tuple[int, _AstNode]] = []
@@ -208,8 +210,8 @@ def score_structure(pred_markdown: str, gt_markdown: str) -> StructureScores:
         for level in range(1, 7)
     }
 
-    pred_tables = parse_pipe_tables(canonical_pred)
-    gt_tables = parse_pipe_tables(canonical_gt)
+    pred_tables = parse_html_tables(canonical_pred)
+    gt_tables = parse_html_tables(canonical_gt)
     table_blocks = _comparison(len(pred_tables), len(gt_tables))
     data_rows = _comparison(
         sum(table.data_row_count for table in pred_tables),

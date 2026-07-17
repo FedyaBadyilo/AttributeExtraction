@@ -1,19 +1,20 @@
-"""Backend-independent canonicalization for benchmark Markdown."""
+"""Backend-independent canonicalization for hybrid Markdown + HTML tables."""
 
 from __future__ import annotations
 
 import html
 import re
 import unicodedata
-from collections.abc import Callable
+from html.parser import HTMLParser
 
 from pydantic import BaseModel, ConfigDict, Field
 
-CANONICALIZATION_VERSION = "1.0"
+CANONICALIZATION_VERSION = "2.0"
 
 _ATTACHMENT_RE = re.compile(r"<attachment\b[^>]*>", re.IGNORECASE)
 _UNRESOLVED_TABLE_RE = re.compile(r"<table\b[^>]*\buid\s*=", re.IGNORECASE)
-_MERGED_RE = re.compile(r"^<!--\s*merged\s+r=(\d+)\s+c=(\d+)\s*-->$")
+_TABLE_OPEN_RE = re.compile(r"<table\b[^>]*>", re.IGNORECASE)
+_TABLE_CLOSE_RE = re.compile(r"</table\s*>", re.IGNORECASE)
 _COMMENT_RE = re.compile(r"<!--.*?-->")
 _BR_RE = re.compile(r"<br\s*/?>", re.IGNORECASE)
 _HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
@@ -23,26 +24,31 @@ _BOLD_RE = re.compile(r"(\*\*|__)(.+?)\1")
 _ITALIC_STAR_RE = re.compile(r"(?<!\*)\*([^*\n]+)\*(?!\*)")
 _ITALIC_UNDERSCORE_RE = re.compile(r"(?<!\w)_([^_\n]+)_(?!\w)")
 _CODE_RE = re.compile(r"`([^`\n]+)`")
-_SEPARATOR_CELL_RE = re.compile(r"^:?-{3,}:?$")
 
 
-class PipeTable(BaseModel):
-    """A strict table in the benchmark pipe-Markdown subset."""
+class HtmlTableCell(BaseModel):
+    """One origin cell in an HTML table (covered cells are absent)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    text: str
+    rowspan: int = Field(default=1, ge=1)
+    colspan: int = Field(default=1, ge=1)
+
+
+class HtmlTable(BaseModel):
+    """A strict HTML table block in hybrid benchmark Markdown."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     start_line: int = Field(ge=0)
     end_line: int = Field(ge=1)
-    rows: list[list[str]]
-    has_header: bool
-
-    @property
-    def column_count(self) -> int:
-        return len(self.rows[0])
+    rows: list[list[HtmlTableCell]]
 
     @property
     def data_row_count(self) -> int:
-        return len(self.rows) - int(self.has_header)
+        """All rows are data rows (contract: no thead / header signal)."""
+        return len(self.rows)
 
 
 def normalize_unicode(text: str) -> str:
@@ -65,150 +71,215 @@ def normalize_inline_text(text: str) -> str:
     return " ".join(value.split())
 
 
-def _split_pipe_row(line: str) -> list[str]:
-    stripped = line.strip()
-    if not (stripped.startswith("|") and stripped.endswith("|")):
-        raise ValueError(f"Malformed pipe-table row: {line!r}")
-
-    cells: list[str] = []
-    current: list[str] = []
-    content = stripped[1:-1]
-    index = 0
-    while index < len(content):
-        char = content[index]
-        if char == "\\" and index + 1 < len(content) and content[index + 1] in ("\\", "|"):
-            current.append(content[index + 1])
-            index += 2
-            continue
-        if char == "|":
-            cells.append("".join(current))
-            current = []
-        else:
-            current.append(char)
-        index += 1
-    cells.append("".join(current))
-    return cells
+def normalize_cell_text(text: str) -> str:
+    """Collapse whitespace; strip presentation noise inside table cells."""
+    value = normalize_unicode(text)
+    value = _BR_RE.sub(" ", value)
+    value = _COMMENT_RE.sub("", value)
+    return " ".join(value.split())
 
 
-def _normalize_cell(cell: str) -> str:
-    value = normalize_unicode(cell).strip()
-    merged = _MERGED_RE.fullmatch(value)
-    if merged:
-        return f"<!-- merged r={merged.group(1)} c={merged.group(2)} -->"
+def find_html_table_spans(text: str) -> list[tuple[int, int]]:
+    """Return ``(start, end)`` character spans for top-level ``<table>`` blocks."""
+    spans: list[tuple[int, int]] = []
+    position = 0
+    while True:
+        open_match = _TABLE_OPEN_RE.search(text, position)
+        if open_match is None:
+            break
+        close_match = _TABLE_CLOSE_RE.search(text, open_match.end())
+        if close_match is None:
+            raise ValueError("Unclosed HTML table")
+        inner = text[open_match.end() : close_match.start()]
+        if _TABLE_OPEN_RE.search(inner):
+            raise ValueError("Nested HTML tables are not supported")
+        spans.append((open_match.start(), close_match.end()))
+        position = close_match.end()
+    return spans
 
-    marker = "\x00BR\x00"
-    value = _BR_RE.sub(marker, value)
-    value = normalize_inline_text(value)
-    return value.replace(marker, "<br>")
+
+def _offset_to_line(offset: int, text: str) -> int:
+    return text.count("\n", 0, offset)
 
 
-def _is_separator_row(cells: list[str]) -> bool:
-    return bool(cells) and all(_SEPARATOR_CELL_RE.fullmatch(cell.strip()) for cell in cells)
+class _HtmlTableParser(HTMLParser):
+    """Parse one ``<table>…</table>`` fragment into origin cells."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.rows: list[list[HtmlTableCell]] = []
+        self._row: list[HtmlTableCell] | None = None
+        self._cell_chunks: list[str] | None = None
+        self._rowspan = 1
+        self._colspan = 1
+        self._table_depth = 0
+        self._in_cell = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        name = tag.lower()
+        attr_map = {key.lower(): (value or "") for key, value in attrs}
+        if name == "table":
+            self._table_depth += 1
+            if self._table_depth > 1:
+                raise ValueError("Nested HTML tables are not supported")
+            return
+        if name in ("thead", "tbody", "tfoot", "colgroup", "col"):
+            return
+        if name == "tr":
+            if self._row is not None:
+                raise ValueError("Malformed HTML table: nested <tr>")
+            self._row = []
+            return
+        if name in ("td", "th"):
+            if self._row is None:
+                raise ValueError("Malformed HTML table: cell outside <tr>")
+            if self._in_cell:
+                raise ValueError("Malformed HTML table: nested cell")
+            self._in_cell = True
+            self._cell_chunks = []
+            self._rowspan = _parse_span_attr(attr_map.get("rowspan", "1"), "rowspan")
+            self._colspan = _parse_span_attr(attr_map.get("colspan", "1"), "colspan")
+            return
+        if name == "br" and self._in_cell:
+            assert self._cell_chunks is not None
+            self._cell_chunks.append(" ")
+            return
+        if name == "caption":
+            raise ValueError("Malformed HTML table: <caption> is not supported")
+
+    def handle_endtag(self, tag: str) -> None:
+        name = tag.lower()
+        if name == "table":
+            self._table_depth -= 1
+            return
+        if name == "tr":
+            if self._row is None:
+                raise ValueError("Malformed HTML table: stray </tr>")
+            self.rows.append(self._row)
+            self._row = None
+            return
+        if name in ("td", "th"):
+            if not self._in_cell or self._row is None or self._cell_chunks is None:
+                raise ValueError("Malformed HTML table: stray cell end tag")
+            text = normalize_cell_text("".join(self._cell_chunks))
+            self._row.append(
+                HtmlTableCell(text=text, rowspan=self._rowspan, colspan=self._colspan)
+            )
+            self._in_cell = False
+            self._cell_chunks = None
+            self._rowspan = 1
+            self._colspan = 1
+
+    def handle_data(self, data: str) -> None:
+        if self._in_cell:
+            assert self._cell_chunks is not None
+            self._cell_chunks.append(data)
+
+    def close(self) -> None:
+        super().close()
+        if self._table_depth != 0 or self._row is not None or self._in_cell:
+            raise ValueError("Malformed HTML table: unclosed tags")
 
 
-def parse_pipe_tables(markdown: str) -> list[PipeTable]:
-    """Parse all tables, rejecting malformed or ragged benchmark table blocks."""
-    lines = normalize_unicode(markdown).replace("\r\n", "\n").replace("\r", "\n").split("\n")
-    tables: list[PipeTable] = []
-    index = 0
+def _parse_span_attr(raw: str, name: str) -> int:
+    value = raw.strip() or "1"
+    if not value.isdigit():
+        raise ValueError(f"invalid cell {name}: {raw!r}")
+    number = int(value)
+    if number < 1:
+        raise ValueError(f"invalid cell {name}: {raw!r}")
+    return number
 
-    while index < len(lines):
-        stripped = lines[index].strip()
-        if not (stripped.startswith("|") and stripped.endswith("|")):
-            index += 1
-            continue
 
-        start = index
-        raw_rows: list[list[str]] = []
-        while index < len(lines):
-            candidate = lines[index].strip()
-            if not (candidate.startswith("|") and candidate.endswith("|")):
-                break
-            raw_rows.append([_normalize_cell(cell) for cell in _split_pipe_row(lines[index])])
-            index += 1
-
-        column_count = len(raw_rows[0])
-        if column_count == 0 or any(len(row) != column_count for row in raw_rows):
-            raise ValueError(f"Ragged pipe table beginning at line {start + 1}")
-
-        separator_positions = [
-            row_index for row_index, row in enumerate(raw_rows) if _is_separator_row(row)
-        ]
-        if separator_positions not in ([], [1]):
+def _validate_span_grid(rows: list[list[HtmlTableCell]]) -> None:
+    if not rows:
+        raise ValueError("HTML table has no rows")
+    occupied: set[tuple[int, int]] = set()
+    max_col = 0
+    for row_index, row in enumerate(rows):
+        if not row:
+            raise ValueError(f"HTML table has an empty row at index {row_index}")
+        column = 0
+        for cell in row:
+            while (row_index, column) in occupied:
+                column += 1
+            for row_delta in range(cell.rowspan):
+                for col_delta in range(cell.colspan):
+                    key = (row_index + row_delta, column + col_delta)
+                    if key in occupied:
+                        raise ValueError(
+                            f"HTML table has overlapping spans at row={key[0]} col={key[1]}"
+                        )
+                    occupied.add(key)
+            column += cell.colspan
+            max_col = max(max_col, column)
+    expected_rows = max(row for row, _ in occupied) + 1
+    if expected_rows != len(rows):
+        raise ValueError(
+            f"HTML table rowspan extends past declared rows: need {expected_rows}, got {len(rows)}"
+        )
+    for row_index in range(len(rows)):
+        covered = {col for row, col in occupied if row == row_index}
+        if covered != set(range(max_col)):
             raise ValueError(
-                f"Table separator must occur exactly after the first row at line {start + 1}"
+                f"HTML table has a ragged or gapped grid at row {row_index}: "
+                f"expected columns 0..{max_col - 1}, got {sorted(covered)}"
             )
 
-        has_header = separator_positions == [1]
-        rows = raw_rows[:1] + raw_rows[2:] if has_header else raw_rows
-        if not rows:
-            raise ValueError(f"Pipe table has no content rows at line {start + 1}")
+
+def parse_html_table_fragment(fragment: str) -> list[list[HtmlTableCell]]:
+    """Parse a single ``<table>…</table>`` string into origin-cell rows."""
+    parser = _HtmlTableParser()
+    try:
+        parser.feed(fragment)
+        parser.close()
+    except AssertionError as exc:
+        raise ValueError("Malformed HTML table") from exc
+    _validate_span_grid(parser.rows)
+    return parser.rows
+
+
+def _span_line_range(start: int, end: int, text: str) -> tuple[int, int]:
+    """Return inclusive-exclusive line indices covering ``text[start:end]``."""
+    start_line = _offset_to_line(start, text)
+    last_content = end - 1 if end > start else start
+    end_line = _offset_to_line(last_content, text) + 1
+    return start_line, end_line
+
+
+def parse_html_tables(markdown: str) -> list[HtmlTable]:
+    """Parse all HTML tables from hybrid Markdown (prose + ``<table>`` blocks)."""
+    source = normalize_unicode(markdown).replace("\r\n", "\n").replace("\r", "\n")
+    tables: list[HtmlTable] = []
+    for start, end in find_html_table_spans(source):
+        start_line, end_line = _span_line_range(start, end, source)
         tables.append(
-            PipeTable(
-                start_line=start,
-                end_line=index,
-                rows=rows,
-                has_header=has_header,
+            HtmlTable(
+                start_line=start_line,
+                end_line=end_line,
+                rows=parse_html_table_fragment(source[start:end]),
             )
         )
-
     return tables
 
 
-def render_pipe_table(table: PipeTable) -> str:
-    """Render a parsed table in one deterministic pipe-Markdown form."""
-    escaped_rows = [
-        [cell.replace("\\", "\\\\").replace("|", "\\|") for cell in row]
-        for row in table.rows
-    ]
-    lines = ["| " + " | ".join(row) + " |" for row in escaped_rows]
-    if table.has_header:
-        lines.insert(1, "| " + " | ".join(["---"] * table.column_count) + " |")
-    return "\n".join(lines)
-
-
-def _has_formatter_index(table: PipeTable) -> bool:
-    if not table.has_header:
-        return False
-    return all(row and row[0] == str(row_index) for row_index, row in enumerate(table.rows))
-
-
-def _without_index(table: PipeTable) -> PipeTable:
-    rows = [row[1:] for row in table.rows]
-    if not rows[0]:
-        raise ValueError("Formatter index column cannot be the table's only column")
-    return PipeTable(
-        start_line=table.start_line,
-        end_line=table.end_line,
-        rows=rows,
-        has_header=table.has_header,
-    )
-
-
-def _expand_merged_comments(table: PipeTable) -> PipeTable:
-    expanded: list[list[str]] = []
+def render_html_table(table: HtmlTable) -> str:
+    """Render a parsed table as deterministic contract HTML (all ``<td>``)."""
+    row_parts: list[str] = []
     for row in table.rows:
-        expanded_row: list[str] = []
+        cell_parts: list[str] = []
         for cell in row:
-            merged = _MERGED_RE.fullmatch(cell)
-            if not merged:
-                expanded_row.append(cell)
-                continue
-            source_row = int(merged.group(1))
-            source_col = int(merged.group(2))
-            if source_row >= len(table.rows) or source_col >= table.column_count:
-                raise ValueError(f"Merged-cell reference is outside table: {cell}")
-            source = table.rows[source_row][source_col]
-            if _MERGED_RE.fullmatch(source):
-                raise ValueError(f"Merged-cell reference must point to an origin cell: {cell}")
-            expanded_row.append(source)
-        expanded.append(expanded_row)
-    return PipeTable(
-        start_line=table.start_line,
-        end_line=table.end_line,
-        rows=expanded,
-        has_header=table.has_header,
-    )
+            attrs: list[str] = []
+            if cell.rowspan != 1:
+                attrs.append(f'rowspan="{cell.rowspan}"')
+            if cell.colspan != 1:
+                attrs.append(f'colspan="{cell.colspan}"')
+            attr_str = (" " + " ".join(attrs)) if attrs else ""
+            cell_parts.append(
+                f"<td{attr_str}>{html.escape(cell.text, quote=False)}</td>"
+            )
+        row_parts.append("<tr>" + "".join(cell_parts) + "</tr>")
+    return "<table>" + "".join(row_parts) + "</table>"
 
 
 def _normalize_non_table_line(line: str) -> str:
@@ -225,9 +296,13 @@ def _normalize_non_table_line(line: str) -> str:
     return normalize_inline_text(_BR_RE.sub(" ", stripped))
 
 
-def _compact_blank_lines(lines: list[str]) -> str:
+def _canonicalize_prose(prose: str) -> str:
+    return "\n".join(_normalize_non_table_line(line) for line in prose.split("\n"))
+
+
+def _compact_blank_lines(text: str) -> str:
     compact: list[str] = []
-    for line in lines:
+    for line in text.split("\n"):
         if line or (compact and compact[-1]):
             compact.append(line)
     while compact and not compact[-1]:
@@ -235,61 +310,45 @@ def _compact_blank_lines(lines: list[str]) -> str:
     return "\n".join(compact)
 
 
-def _canonicalize(
-    markdown: str,
-    table_transform: Callable[[PipeTable, int], PipeTable],
-) -> str:
+def canonicalize_ground_truth(markdown: str) -> str:
+    """Canonicalize hybrid Markdown: prose + deterministic HTML tables."""
     source = normalize_unicode(markdown).replace("\r\n", "\n").replace("\r", "\n")
     source = _ATTACHMENT_RE.sub("", source)
     if _UNRESOLVED_TABLE_RE.search(source):
         raise ValueError("Unresolved table placeholder in benchmark Markdown")
 
-    lines = source.split("\n")
-    tables = parse_pipe_tables(source)
-    table_by_start = {table.start_line: (position, table) for position, table in enumerate(tables)}
-    output: list[str] = []
-    line_index = 0
-    while line_index < len(lines):
-        found = table_by_start.get(line_index)
-        if found is None:
-            output.append(_normalize_non_table_line(lines[line_index]))
-            line_index += 1
-            continue
-        position, table = found
-        output.extend(render_pipe_table(table_transform(table, position)).splitlines())
-        line_index = table.end_line
-    return _compact_blank_lines(output)
+    spans = find_html_table_spans(source)
+    if not spans:
+        return _compact_blank_lines(_canonicalize_prose(source))
 
-
-def canonicalize_ground_truth(markdown: str) -> str:
-    """Canonicalize reference Markdown without pred-only artifact removal."""
-    return _canonicalize(markdown, lambda table, _: _expand_merged_comments(table))
+    chunks: list[str] = []
+    cursor = 0
+    for start, end in spans:
+        prose = source[cursor:start]
+        if prose:
+            chunks.append(_canonicalize_prose(prose))
+        rows = parse_html_table_fragment(source[start:end])
+        table = HtmlTable(start_line=0, end_line=1, rows=rows)
+        # Always emit tables as their own block lines in canonical form.
+        if chunks and not chunks[-1].endswith("\n") and chunks[-1] != "":
+            chunks.append("\n")
+        chunks.append(render_html_table(table))
+        chunks.append("\n")
+        cursor = end
+    trailing = source[cursor:]
+    if trailing:
+        chunks.append(_canonicalize_prose(trailing))
+    return _compact_blank_lines("".join(chunks))
 
 
 def canonicalize_pair(pred_markdown: str, gt_markdown: str) -> tuple[str, str]:
-    """Canonicalize prediction and GT, using GT only for headerless-table semantics."""
-    canonical_gt = canonicalize_ground_truth(gt_markdown)
-    gt_tables = parse_pipe_tables(canonical_gt)
-
-    def transform_prediction(table: PipeTable, position: int) -> PipeTable:
-        formatter_table = _has_formatter_index(table)
-        transformed = _without_index(table) if formatter_table else table
-        transformed = _expand_merged_comments(transformed)
-        if (
-            formatter_table
-            and position < len(gt_tables)
-            and not gt_tables[position].has_header
-        ):
-            transformed = transformed.model_copy(update={"has_header": False})
-        return transformed
-
-    canonical_pred = _canonicalize(pred_markdown, transform_prediction)
-    return canonical_pred, canonical_gt
+    """Canonicalize prediction and GT under the same HTML-table contract."""
+    return canonicalize_ground_truth(pred_markdown), canonicalize_ground_truth(gt_markdown)
 
 
 def _plain_from_canonical(markdown: str) -> str:
     lines = markdown.splitlines()
-    tables = parse_pipe_tables(markdown)
+    tables = parse_html_tables(markdown)
     table_by_start = {table.start_line: table for table in tables}
     chunks: list[str] = []
     line_index = 0
@@ -297,11 +356,10 @@ def _plain_from_canonical(markdown: str) -> str:
         table = table_by_start.get(line_index)
         if table is not None:
             for row in table.rows:
-                chunks.extend(
-                    normalize_inline_text(html.unescape(_BR_RE.sub(" ", cell)))
-                    for cell in row
-                    if normalize_inline_text(html.unescape(_BR_RE.sub(" ", cell)))
-                )
+                for cell in row:
+                    visible = normalize_inline_text(cell.text)
+                    if visible:
+                        chunks.append(visible)
             line_index = table.end_line
             continue
 

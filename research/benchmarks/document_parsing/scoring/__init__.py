@@ -1,7 +1,7 @@
 """Backend-independent Markdown scoring API."""
 
 from research.benchmarks.document_parsing.scoring.fallback import (
-    demote_pipe_rows_to_text,
+    demote_html_tables_to_text,
     prediction_for_scoring,
 )
 from research.benchmarks.document_parsing.scoring.models import (
@@ -21,7 +21,7 @@ from research.benchmarks.document_parsing.scoring.tables import (
 )
 from research.benchmarks.document_parsing.scoring.text import score_text
 
-METRIC_CONTRACT_VERSION = "1.1"
+METRIC_CONTRACT_VERSION = "2.0"
 
 
 def score_prepared_document(
@@ -40,9 +40,9 @@ def score_prepared_document(
 
 
 def score_document(pred_markdown: str, gt_markdown: str) -> DocumentScores:
-    """Score pred/GT Markdown.
+    """Score pred/GT hybrid Markdown with HTML tables.
 
-    Malformed pred pipe tables are demoted to plain text, then scored normally
+    Malformed pred HTML tables are demoted to plain text, then scored normally
     (missing tables → TEDS 0). ``table_parse_error`` records the demotion.
     """
     scoring_pred, table_parse_error = prediction_for_scoring(pred_markdown, gt_markdown)
@@ -63,7 +63,7 @@ __all__ = [
     "TablePairScore",
     "TableScores",
     "TextScores",
-    "demote_pipe_rows_to_text",
+    "demote_html_tables_to_text",
     "markdown_tables_to_html",
     "prediction_for_scoring",
     "score_document",

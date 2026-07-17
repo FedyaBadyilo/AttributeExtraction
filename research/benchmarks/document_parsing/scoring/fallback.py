@@ -1,21 +1,32 @@
-"""Helpers when prediction Markdown fails the strict pipe-table parser."""
+"""Helpers when prediction Markdown fails the strict HTML-table parser."""
 
 from __future__ import annotations
 
-from research.benchmarks.document_parsing.canonicalize.markdown import (
-    _BR_RE,
-    _SEPARATOR_CELL_RE,
-    _split_pipe_row,
+import re
+
+from research.benchmarks.document_parsing.canonicalize import (
     canonicalize_pair,
+    find_html_table_spans,
+    normalize_cell_text,
     normalize_inline_text,
     normalize_unicode,
+    parse_html_table_fragment,
 )
 
 _TABLE_FORMAT_ERROR_MARKERS = (
-    "Ragged pipe table",
-    "Table separator must occur",
-    "Pipe table has no content rows",
-    "Malformed pipe-table row",
+    "Unclosed HTML table",
+    "Nested HTML tables",
+    "Malformed HTML table",
+    "HTML table has",
+    "invalid cell",
+    "overlapping spans",
+)
+_TABLE_OPEN_RE = re.compile(r"<table\b[^>]*>", re.IGNORECASE)
+_TABLE_CLOSE_RE = re.compile(r"</table\s*>", re.IGNORECASE)
+_BR_RE = re.compile(r"<br\s*/?>", re.IGNORECASE)
+_ROW_CELL_TAG_RE = re.compile(
+    r"</?(?:tr|td|th|thead|tbody|tfoot)\b[^>]*>",
+    re.IGNORECASE,
 )
 
 
@@ -24,32 +35,45 @@ def is_table_format_error(exc: BaseException) -> bool:
     return any(marker in message for marker in _TABLE_FORMAT_ERROR_MARKERS)
 
 
-def demote_pipe_rows_to_text(markdown: str) -> str:
-    """Turn `|…|` rows into plain lines so the strict scorer can run without tables."""
-    lines = normalize_unicode(markdown).replace("\r\n", "\n").replace("\r", "\n").split("\n")
-    output: list[str] = []
-    for line in lines:
-        stripped = line.strip()
-        if not (stripped.startswith("|") and stripped.endswith("|") and len(stripped) >= 2):
-            output.append(line)
-            continue
+def _strip_table_markup(fragment: str) -> str:
+    stripped = _TABLE_OPEN_RE.sub("", fragment)
+    stripped = _TABLE_CLOSE_RE.sub("", stripped)
+    stripped = _ROW_CELL_TAG_RE.sub(" ", stripped)
+    return normalize_cell_text(_BR_RE.sub(" ", stripped))
+
+
+def demote_html_tables_to_text(markdown: str) -> str:
+    """Replace ``<table>…</table>`` blocks with visible cell text."""
+    source = normalize_unicode(markdown).replace("\r\n", "\n").replace("\r", "\n")
+    try:
+        spans = find_html_table_spans(source)
+    except ValueError:
+        return _strip_table_markup(source)
+
+    if not spans:
+        return source
+
+    chunks: list[str] = []
+    cursor = 0
+    for start, end in spans:
+        chunks.append(source[cursor:start])
+        fragment = source[start:end]
         try:
-            cells = _split_pipe_row(line)
+            rows = parse_html_table_fragment(fragment)
+            cell_texts = [
+                text
+                for row in rows
+                for cell in row
+                if (text := normalize_inline_text(cell.text))
+            ]
+            chunks.append(" ".join(cell_texts))
         except ValueError:
-            visible = normalize_inline_text(stripped.strip("|"))
-            if visible:
-                output.append(visible)
-            continue
-        if cells and all(_SEPARATOR_CELL_RE.fullmatch(cell.strip()) for cell in cells):
-            continue
-        parts = [
-            normalize_inline_text(_BR_RE.sub(" ", cell))
-            for cell in cells
-            if normalize_inline_text(_BR_RE.sub(" ", cell))
-        ]
-        if parts:
-            output.append(" ".join(parts))
-    return "\n".join(output)
+            stripped = _strip_table_markup(fragment)
+            if stripped:
+                chunks.append(stripped)
+        cursor = end
+    chunks.append(source[cursor:])
+    return "".join(chunks)
 
 
 def prediction_for_scoring(pred_markdown: str, gt_markdown: str) -> tuple[str, str | None]:
@@ -59,12 +83,12 @@ def prediction_for_scoring(pred_markdown: str, gt_markdown: str) -> tuple[str, s
     except ValueError as exc:
         if not is_table_format_error(exc):
             raise
-        return demote_pipe_rows_to_text(pred_markdown), str(exc)
+        return demote_html_tables_to_text(pred_markdown), str(exc)
     return pred_markdown, None
 
 
 __all__ = [
-    "demote_pipe_rows_to_text",
+    "demote_html_tables_to_text",
     "is_table_format_error",
     "prediction_for_scoring",
 ]

@@ -1,15 +1,21 @@
-"""Offline tests for the v1 canonical Markdown contract."""
+"""Offline tests for the v2 hybrid Markdown + HTML table contract."""
 
 from __future__ import annotations
 
 import pytest
 
 from research.benchmarks.document_parsing.canonicalize import (
+    CANONICALIZATION_VERSION,
     canonicalize_ground_truth,
     canonicalize_pair,
     markdown_to_plain_text,
-    parse_pipe_tables,
+    parse_html_tables,
+    render_html_table,
 )
+
+
+def test_canonicalization_version_is_html_contract() -> None:
+    assert CANONICALIZATION_VERSION == "2.0"
 
 
 def test_plain_text_normalizes_unicode_wrappers_and_attachments() -> None:
@@ -22,93 +28,85 @@ def test_plain_text_normalizes_unicode_wrappers_and_attachments() -> None:
     assert markdown_to_plain_text(markdown) == "Елка ссылка и A"
 
 
-def test_prediction_only_strict_formatter_index_is_removed() -> None:
-    pred = "| 0 | Name |\n| --- | --- |\n| 1 | Value |"
-    gt = "| Name |\n| --- |\n| Value |"
-
-    canonical_pred, canonical_gt = canonicalize_pair(pred, gt)
-
-    assert canonical_pred == canonical_gt
-    assert canonicalize_ground_truth(pred).startswith("| 0 | Name |")
-
-
-def test_non_sequential_first_column_is_not_removed() -> None:
-    pred = "| 0 | Name |\n| --- | --- |\n| 2 | Value |"
-    gt = "| Name |\n| --- |\n| Value |"
-
-    canonical_pred, _ = canonicalize_pair(pred, gt)
-
-    assert canonical_pred.startswith("| 0 | Name |")
-    assert "| 2 | Value |" in canonical_pred
-
-
-def test_merged_comments_expand_after_index_removal() -> None:
-    pred = (
-        "| 0 | long text | <!-- merged r=0 c=0 --> |\n"
-        "| --- | --- | --- |\n"
-        "| 1 | <!-- merged r=0 c=0 --> | tail |"
+def test_html_table_round_trip_is_deterministic() -> None:
+    markdown = (
+        "# Title\n\n"
+        '<table><tr><td rowspan="2">A</td><td>B</td></tr>'
+        "<tr><td>C</td></tr></table>\n\n"
+        "tail"
     )
-    gt = "| long text | long text |\n| long text | tail |"
 
-    canonical_pred, canonical_gt = canonicalize_pair(pred, gt)
+    canonical = canonicalize_ground_truth(markdown)
+    table = parse_html_tables(canonical)[0]
 
-    assert canonical_pred == canonical_gt
-    assert "<!--" not in canonical_pred
-    assert not parse_pipe_tables(canonical_pred)[0].has_header
-
-
-def test_headerless_gt_keeps_first_data_row_and_removes_only_pred_separator() -> None:
-    pred = (
-        "| 0 | key | value |\n"
-        "| --- | --- | --- |\n"
-        "| 1 | next | row |"
+    assert canonical == canonicalize_ground_truth(canonical)
+    assert render_html_table(table) == (
+        '<table><tr><td rowspan="2">A</td><td>B</td></tr><tr><td>C</td></tr></table>'
     )
-    gt = "| key | value |\n| next | row |"
-
-    canonical_pred, canonical_gt = canonicalize_pair(pred, gt)
-    table = parse_pipe_tables(canonical_pred)[0]
-
-    assert canonical_pred == canonical_gt
-    assert table.rows[0] == ["key", "value"]
+    assert table.rows[0][0].rowspan == 2
     assert table.data_row_count == 2
 
 
-def test_plain_text_flattens_br_and_includes_table_cells() -> None:
-    markdown = "| **Ключ** | строка 1<br>строка 2 |\n| --- | --- |\n| x | y |"
+def test_canonicalize_normalizes_th_thead_br_and_entities() -> None:
+    raw = (
+        "<table><thead><tr><th>A &amp; B</th><th>x<br/>y</th></tr></thead>"
+        "<tbody><tr><td></td><td>  z  </td></tr></tbody></table>"
+    )
 
-    assert markdown_to_plain_text(markdown) == "Ключ строка 1 строка 2 x y"
+    canonical = canonicalize_ground_truth(raw)
 
-
-def test_pipe_and_backslash_survive_canonical_round_trip() -> None:
-    markdown = r"| expression | a \| b | C:\docs |"
-
-    canonical = canonicalize_ground_truth(markdown)
-    table = parse_pipe_tables(canonical)[0]
-
-    assert table.rows == [["expression", "a | b", r"C:\docs"]]
-    assert canonicalize_ground_truth(canonical) == canonical
-
-
-@pytest.mark.parametrize("markdown", ["Среда |", r"Среда \|"])
-def test_one_sided_pipes_are_normalized_as_plain_text(markdown: str) -> None:
-    assert parse_pipe_tables(markdown) == []
-    assert canonicalize_ground_truth(markdown) == "Среда |"
+    assert canonical == (
+        "<table><tr><td>A &amp; B</td><td>x y</td></tr>"
+        "<tr><td></td><td>z</td></tr></table>"
+    )
+    assert "<th" not in canonical
+    assert "thead" not in canonical
+    assert "<br" not in canonical
 
 
-@pytest.mark.parametrize(
-    "markdown",
-    [
-        "| a | b |\n| --- | --- |\n| only one |",
-        "| a |\n| --- |\n| --- |",
-    ],
-)
-def test_strict_pipe_parser_rejects_malformed_recognized_tables(markdown: str) -> None:
-    with pytest.raises(ValueError):
-        parse_pipe_tables(markdown)
+def test_plain_text_includes_html_table_cells_in_reading_order() -> None:
+    markdown = "# H\n\n<table><tr><td>Ключ</td><td>строка 1   строка 2</td></tr><tr><td>x</td><td>y</td></tr></table>"
+
+    assert markdown_to_plain_text(markdown) == "H Ключ строка 1 строка 2 x y"
 
 
-def test_invalid_merged_reference_fails_fast() -> None:
-    markdown = "| a | <!-- merged r=9 c=0 --> |"
+def test_origin_only_spans_are_kept_not_flattened() -> None:
+    markdown = '<table><tr><td colspan="2">wide</td></tr><tr><td>a</td><td>b</td></tr></table>'
 
-    with pytest.raises(ValueError, match="outside table"):
+    table = parse_html_tables(canonicalize_ground_truth(markdown))[0]
+
+    assert len(table.rows[0]) == 1
+    assert table.rows[0][0].colspan == 2
+    assert table.rows[0][0].text == "wide"
+
+
+def test_overlapping_spans_fail_fast() -> None:
+    markdown = (
+        '<table><tr><td rowspan="2">A</td><td>B</td></tr>'
+        "<tr><td>C</td><td>extra</td></tr></table>"
+    )
+
+    with pytest.raises(ValueError, match="ragged|overlapping|gapped"):
         canonicalize_ground_truth(markdown)
+
+
+def test_unclosed_table_fails_fast() -> None:
+    with pytest.raises(ValueError, match="Unclosed"):
+        canonicalize_ground_truth("<table><tr><td>a</td></tr>")
+
+
+def test_pipe_markdown_is_not_parsed_as_a_table() -> None:
+    markdown = "| A | B |\n| --- | --- |\n| x | y |"
+
+    assert parse_html_tables(markdown) == []
+    assert "table" not in canonicalize_ground_truth(markdown).lower()
+    assert markdown_to_plain_text(markdown) == "| A | B | | --- | --- | | x | y |"
+
+
+def test_canonicalize_pair_is_symmetric() -> None:
+    pred = "# **Ёлка**\n<table><tr><td>a</td></tr></table>"
+    gt = "# Елка\n<table><tr><td>a</td></tr></table>"
+
+    canonical_pred, canonical_gt = canonicalize_pair(pred, gt)
+
+    assert canonical_pred == canonical_gt
