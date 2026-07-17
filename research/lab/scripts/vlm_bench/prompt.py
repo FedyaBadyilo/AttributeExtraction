@@ -1,8 +1,11 @@
-"""Fixed prompt for E010 page→hybrid Markdown (HTML tables) VLM calls."""
+"""Fixed prompt for VLM page→hybrid Markdown (HTML tables).
+
+Adopted from E010-G (skeleton); pair with non-greedy sampling (temperature 0.7).
+"""
 
 from __future__ import annotations
 
-PROMPT_VERSION = "e010-combo-ag"
+PROMPT_VERSION = "e010-skeleton"
 
 SYSTEM_PROMPT = """\
 You are a document transcription assistant for technical Russian/English PDFs.
@@ -15,8 +18,6 @@ Rules:
 - Use # / ## / ### for visible headings when hierarchy is clear; otherwise plain paragraphs.
 - Use Markdown lists for enumerated or bulleted items.
 - Represent real content tables as HTML only: <table>…</table> with <tr>/<td>.
-- Never use Markdown pipe tables: no "| … |" rows, no "|---|" separators, and no
-  lines made only of pipes. If the page has a table, emit <table>, not pipes.
 - Table contract:
   - All cells are <td> (no <thead>, <th>, or <tbody>).
   - Merged cells: put text only in the origin (top-left) cell with rowspan/colspan;

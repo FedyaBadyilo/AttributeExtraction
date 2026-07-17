@@ -29,21 +29,9 @@ MODELS:
     extra_body:
       chat_template_kwargs:
         enable_thinking: false
-  # Lab-only VLM document-parsing bench (E007); do not reuse for extraction/rerank.
+  # Lab-only VLM document-parsing bench; do not reuse for extraction/rerank.
+  # E010: adopt temperature 0.7 (anti-loop / non-greedy; Qwen non-thinking default).
   vlm_bench_35b:
-    base_url: http://llm-sandbox-04.dev.dmz.cifrum.local:8081/v1
-    model: Qwen/Qwen3.6-35B-A3B-FP8
-    openai_api_key: EMPTY
-    temperature: 0.0
-    max_tokens: 16000
-    timeout: 1200
-    max_retries: 2
-    seed: 42
-    extra_body:
-      chat_template_kwargs:
-        enable_thinking: false
-  # E010-H: same VLM as vlm_bench_35b, non-greedy sampling (Qwen non-thinking default).
-  vlm_bench_35b_t07:
     base_url: http://llm-sandbox-04.dev.dmz.cifrum.local:8081/v1
     model: Qwen/Qwen3.6-35B-A3B-FP8
     openai_api_key: EMPTY

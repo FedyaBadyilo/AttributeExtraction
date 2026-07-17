@@ -159,20 +159,17 @@ sampling H, но **не сохраняет** belimo-выигрыш H.
 
 ## 6. Conclusion
 
-Абляция показала три рабочих рычага против format-noise E009-B: **A**
-(anti-pipe), **G** (skeleton), **H** (`temperature=0.7`). B–F не
-оправдали цель или вредны. Комбо Z (A+G+H) улучшает текст и держит
-born-digital/completeness, но **не** превосходит лучшие одиночные по
-`teds` и теряет belimo HTML от H. Гипотеза «классовые правки бьют свои
-дыры» — частично подтверждена; гипотеза «комбо ≥ лучших одиночных» —
-нет.
+Часть гипотезы подтвердилась: против format-noise E009-B работают **G**
+(HTML-skeleton) и **H** (`temperature=0.7`) — меньше pipe/runaway и выше
+`token_f1`/`teds` на своих точках удара. **A** тоже поднимал pipe→HTML, но
+runaway не снимал; B–F не оправдали цель или вредны. Полный стек Z не лучше
+лучших одиночных по `teds` и теряет belimo-выигрыш H. Для контекста
+чанков/поиска/extraction критичны анти-loop и HTML-контракт, не набор
+лишних правил промпта.
 
 ## 7. Decision
 
-**Adopt выборочно, не полный Z:** для HTML-VLM path — `e010-anti-pipe` или
-`e010-skeleton` (или их объединение) при необходимости формата; отдельно
-рассмотреть `temperature=0.7` как анти-loop / catalog рычаг (с контролем
-`heading_f1`). **Не adopt** B/C/D/E/F. Следующий шаг — не наращивать
-правила промпта; точечно router/postprocess на merges/chrome и решить,
-какой одиночный default (A vs G vs H) брать в следующий bench без
-обязательного стека всех трёх.
+**Adopt** для VLM HTML-path: промпт **G** (`e010-skeleton`) и
+**`temperature=0.7`** на `vlm_bench_35b`. **Reject** B–F, anti-pipe как
+обязательный default и комбо Z. Дальше — router/postprocess на
+merges/chrome, не наращивание system-prompt.
