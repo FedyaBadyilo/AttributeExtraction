@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import TypeVar
@@ -107,7 +108,20 @@ def _resolve_judge_cases(
         return {}
 
     def _run_one(case: _JudgeCaseT) -> tuple[SlotKey, bool]:
-        return key_fn(case), judge(case)
+        last_exc: BaseException | None = None
+        for attempt in range(4):
+            try:
+                return key_fn(case), judge(case)
+            except Exception as exc:  # noqa: BLE001 — transient LLM 5xx during eval
+                last_exc = exc
+                name = type(exc).__name__
+                if "InternalServerError" not in name and "APIConnectionError" not in name:
+                    raise
+                if attempt == 3:
+                    break
+                time.sleep(1.5 * (attempt + 1))
+        assert last_exc is not None
+        raise last_exc
 
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         pairs = list(executor.map(_run_one, cases))
