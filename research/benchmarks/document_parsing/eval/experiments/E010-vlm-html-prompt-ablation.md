@@ -23,7 +23,14 @@ scope.
 | E | переносы в ячейке → пробел, без `<br/>` | cell whitespace / br-шум |
 | F | одна визуальная сетка → один `<table>` | fragmentation сетки |
 | G | один generic HTML-skeleton (rowspan/colspan) | format-noise / контракт |
+| H | baseline-промпт + `temperature=0.7` (Qwen non-thinking; не greedy) | pipe-runaway / endless `|` loops |
 | Z | комбо успешных одиночных | сумма полезных правок |
+
+H — не правка текста промпта: исходный `e009-page-html-v1`, меняется только
+sampling (`vlm_bench_35b` держит `temperature=0.0`). Значение `0.7` — официальная
+рекомендация Qwen3 для non-thinking; они же предупреждают, что greedy decoding
+может давать endless repetitions. `top_p`/`presence_penalty` в H не трогаем
+(одно изменение).
 
 Сравнение Δ — к E009-B (без перезапуска baseline). Критерий успеха
 одиночного подхода ситуативный: улучшение в целевой точке без существенной
@@ -38,7 +45,8 @@ flowchart LR
   B0 --> E["E no-br"]
   B0 --> F["F one-table"]
   B0 --> G["G skeleton"]
-  A & B & C & D & E & F & G --> S["success filter"]
+  B0 --> H["H temp 0.7"]
+  A & B & C & D & E & F & G & H --> S["success filter"]
   S --> Z["Z combo"]
 ```
 
@@ -59,6 +67,7 @@ Thinking не нужен как table-quality gate. Комбо Z имеет см
 | E | стабильнее cell text vs GT | ↑ text/table на кейсах с multiline-ячейками; без вреда spans |
 | F | меньше дробления одной сетки | ближе `pred/gt` table counts; ↑ `teds` где была fragmentation |
 | G | стабильнее HTML-сериализация | ↓ format-fails vs E009-B; без overfit на примере |
+| H | срыв greedy pipe-loop без смены промпта | нет runaway на completeness-like; `token_f1`/`teds` не хуже E009-B существенно |
 | Z | сумма успешных | лучше лучшего одиночного или паритет с меньшим format-noise; иначе не adopt комбо |
 
 **Adopt-сигнал (промпт):** хотя бы одно правило устойчиво бьёт свою цель без
