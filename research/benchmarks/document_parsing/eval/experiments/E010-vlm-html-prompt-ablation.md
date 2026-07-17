@@ -92,6 +92,7 @@ Digest тот же `dfb7c234…`, `case_count=24`, contract `2.0`.
 | G skeleton | `dbc77833e0364be997a9e6c449c27e33` | HTML shape example | 0.906580 | 0.575553 | 0.600346 | 0.875227 | 0.616970 | 0.636111 | 3 |
 | H temp 0.7 | `8dacc28a365b4842bf9525481a505845` | baseline + T=0.7 | 0.892947 | 0.601398 | 0.615768 | 0.867282 | 0.584415 | 0.546474 | 3 |
 | Z combo A+G+H | `193875cad49a4976bc969ad2e4a28573` | anti-pipe+skeleton, T=0.7 | 0.912020 | 0.565576 | 0.580860 | 0.901264 | 0.582059 | 0.583333 | 3 |
+| Adopt G+H | `f08dd1dd66ac4c49ae8498dc874d2d7c` | skeleton + T=0.7 (без A) | 0.917539 | 0.569114 | 0.580129 | 0.893219 | 0.583139 | 0.595833 | 3 |
 
 Δ vs E009-B (macro):
 
@@ -106,6 +107,7 @@ Digest тот же `dfb7c234…`, `case_count=24`, contract `2.0`.
 | G | +0.0526 | +0.0185 | +0.0287 | 0 | 0 |
 | H | +0.0389 | +0.0443 | +0.0442 | 0 | −0.0896 |
 | Z | +0.0580 | +0.0085 | +0.0093 | 0 | −0.0528 |
+| Adopt G+H | +0.0635 | +0.0120 | +0.0085 | 0 | −0.0403 |
 
 ## 4. Interpretation
 
@@ -138,24 +140,29 @@ Digest тот же `dfb7c234…`, `case_count=24`, contract `2.0`.
 HTML-таблицы); born-digital и completeness держатся. Итого — рычаги
 подтверждены по отдельности, полный A+G+H как default не оправдан.
 
+**Adopt G+H (без A)** `f08dd1dd…`: лучший `token_f1` (+0.064), `teds` +0.012
+— чуть лучше Z, всё ещё ниже одиночных A/H по tables. Born-digital HTML и
+completeness без loop/без ложной table держатся; belimo снова pipe (как у G,
+не как у H). Anti-pipe в стеке не нужен для этого профиля.
+
 ## 5. Error analysis
 
 Фокус-кейсы E009 (pipe / runaway / chrome / merges):
 
-| case | E009-B | A | G | H | Z | Комментарий |
-| --- | --- | --- | --- | --- | --- | --- |
-| `tu-born-digital` | pipe, teds 0 | **HTML 0.935** | **HTML 0.935** | pipe 0 | **HTML 0.935** | A/G/Z |
-| `standard-gost` | pipe 0 | HTML+pe 0 | HTML 0.106 | pipe 0 | HTML+pe 0 | формат лучше, сетка слабая |
-| `catalog-belimo` | pipe 0 | pipe 0 | pipe 0 | **HTML 0.802** | нет table 0 | H уникален; Z теряет |
-| `extract-completeness` | runaway, tf1 0.05 | runaway | **tf1 0.98** (+ложная table) | **tf1 0.96**, pred=0 | **tf1 0.96**, pred=0 | G/H/Z; Z без ложной table |
-| tech / variants | pe | pe | pe | pe | pe | merges не закрыты |
-| `tu-mixed` chrome | pe | teds 0 | teds 1 | teds 1 | teds 0 | D не помог; Z как A |
-| `spec-kur0130` | 0.112 | 0.112 | 0.112 | 0.112 | (не сдвинут) | F не помог |
+| case | E009-B | A | G | H | Z | Adopt G+H | Комментарий |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `tu-born-digital` | pipe, teds 0 | **HTML 0.935** | **HTML 0.935** | pipe 0 | **HTML 0.935** | **HTML 0.919** | G/Z/adopt |
+| `standard-gost` | pipe 0 | HTML+pe 0 | HTML 0.106 | pipe 0 | HTML+pe 0 | HTML+pe 0 | формат лучше, сетка слабая |
+| `catalog-belimo` | pipe 0 | pipe 0 | pipe 0 | **HTML 0.802** | нет table 0 | pipe 0 | только H |
+| `extract-completeness` | runaway, tf1 0.05 | runaway | **tf1 0.98** (+ложная table) | **tf1 0.96**, pred=0 | **tf1 0.96**, pred=0 | **tf1 0.96**, pred=0 | G/H/Z/adopt |
+| tech / variants | pe | pe | pe | pe | pe | pe | merges не закрыты |
+| `tu-mixed` chrome | pe | teds 0 | teds 1 | teds 1 | teds 0 | (см. pe) | D не помог |
+| `spec-kur0130` | 0.112 | 0.112 | 0.112 | 0.112 | (не сдвинут) | (не сдвинут) | F не помог |
 
-Итог по классам: **pipe-format** → A/G/Z; **runaway** → G/H/Z (не C);
-**catalog layout** → только H; **ragged merges / chrome / fragmentation** —
-одиночными правилами не закрыты. Z смешивает сильные стороны A/G с
-sampling H, но **не сохраняет** belimo-выигрыш H.
+Итог по классам: **pipe-format** → A/G/Z/adopt; **runaway** → G/H/Z/adopt
+(не C); **catalog layout** → только H; **ragged merges / chrome /
+fragmentation** — одиночными правилами не закрыты. Z и adopt G+H не
+сохраняют belimo-выигрыш H.
 
 ## 6. Conclusion
 
@@ -163,13 +170,15 @@ sampling H, но **не сохраняет** belimo-выигрыш H.
 (HTML-skeleton) и **H** (`temperature=0.7`) — меньше pipe/runaway и выше
 `token_f1`/`teds` на своих точках удара. **A** тоже поднимал pipe→HTML, но
 runaway не снимал; B–F не оправдали цель или вредны. Полный стек Z не лучше
-лучших одиночных по `teds` и теряет belimo-выигрыш H. Для контекста
-чанков/поиска/extraction критичны анти-loop и HTML-контракт, не набор
-лишних правил промпта.
+лучших одиночных по `teds` и теряет belimo-выигрыш H. Контрольный прогон
+**adopt G+H** (без A) даёт лучший `token_f1` (+0.064) и скромный `teds`
+(+0.012): анти-loop + HTML-якорь без anti-pipe — достаточный default для
+контекста чанков/поиска/extraction.
 
 ## 7. Decision
 
 **Adopt** для VLM HTML-path: промпт **G** (`e010-skeleton`) и
-**`temperature=0.7`** на `vlm_bench_35b`. **Reject** B–F, anti-pipe как
+**`temperature=0.7`** на `vlm_bench_35b` (подтверждено прогоном
+`E010-vlm-35b-dpi96-skeleton-t07`). **Reject** B–F, anti-pipe как
 обязательный default и комбо Z. Дальше — router/postprocess на
 merges/chrome, не наращивание system-prompt.
