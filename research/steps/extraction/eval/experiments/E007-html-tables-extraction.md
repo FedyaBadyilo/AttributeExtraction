@@ -84,7 +84,8 @@ HTML становится **единственным** table format в extractio
 | E006b (comparator УКДИМ) | `f6591fabe01d4fa1bfafe66419c05ffd` | pipe-markdown + `tabby`; unit matching + normalize + LLM unit judge | `accuracy` **70.32%**; `count` 6010; TP 1453 / TN 2773 / FP₁ 604 / FP₂ 363 / FN 817; `errors` 8 | run name `ukidim-unit-matching-eval-fixed`, GT digest `330b5a1a` |
 | E007 УКДИМ HTML | `fa2c5a1754cc4ad79ad2e9afebf98059` | HTML tables + `tabby` (OCR как E003); тот же eval-режим, что E006b | `accuracy` **68.79%**; `count` 6010; TP 1407 / TN 2727 / FP₁ 650 / FP₂ 354 / FN 872; `hc_accuracy` 74.48%; `lc_accuracy` 64.89%; `errors` 59 | run name `e007-ukidim-html-tables`, commit `97c12e94`, GT digest `330b5a1a`; string judge 181 / unit judge 19 |
 | E005 (comparator НСИ) | `486cfa11a5bb4104ba7332ed8f6ee329` | pipe + dense grouping; value-only | `accuracy` **61.79%**; `count` 2146; TP 169 / TN 1157 / FP₁ 282 / FP₂ 144 / FN 394; `errors` 34 | run name `new-nsi-dataset-on-baseline`, GT digest `2aeac57a` |
-| E007 НСИ HTML (первый eval) | `79928720ba97439b8b0c3729735a4767` | HTML + `tabby`; value-only | `accuracy` **65.24%**; `count` 2146; TP 53 / TN 1347 / FP₁ 92 / FP₂ 44 / FN 610; `errors` **1353** | **не интерпретировать как HTML-эффект**: в extraction-выходах ~1147 attrs с `raw_quote="Connection error."` (обрыв LLM/VPN в ночном прогоне); 32/41 eos без non-null pred. Re-extract запущен. |
+| E007 НСИ HTML (загрязнённый) | `79928720ba97439b8b0c3729735a4767` | HTML + `tabby`; value-only | `accuracy` 65.24%; TP 53 / FN 610; `errors` **1353** | **отбросить**: ~1147 attrs `Connection error.` после обрыва VPN |
+| E007 НСИ HTML (чистый re-extract) | `6a8395a128284a1abc22336dc7a4c12f` | HTML + `tabby`; value-only; полный re-extract 41/41 без connection errors | `accuracy` **61.51%**; `count` 2146; TP 168 / TN 1152 / FP₁ 287 / FP₂ 144 / FN 395; `hc_accuracy` 72.74%; `lc_accuracy` 48.76%; `errors` 38 | run name `e007-nsi-html-tables-reextract`, GT digest `2aeac57a`; `conn_rows` = 0 |
 
 Дельты УКДИМ (E007 − E006b), формула: разность скаляров MLflow:
 
@@ -92,19 +93,25 @@ HTML становится **единственным** table format в extractio
 - TP: 1407 − 1453 = **−46**; FN: 872 − 817 = **+55**; FP₁: 650 − 604 = **+46**; FP₂: 354 − 363 = **−9**; TN: 2727 − 2773 = **−46**
 - `errors`: 59 − 8 = **+51**
 
+Дельты НСИ (чистый E007 − E005):
+
+- `accuracy`: 61.51 − 61.79 = **−0.28 pp**
+- TP: 168 − 169 = **−1**; FN: 395 − 394 = **+1**; FP₁: 287 − 282 = **+5**; FP₂: 144 − 144 = **0**; TN: 1152 − 1157 = **−5**
+- `errors`: 38 − 34 = **+4**
+
 ## 4. Interpretation
 
 **УКДИМ.** Headline `accuracy` слегка ниже E006b (−1.53 pp) при том же `count` и том же unit-matching eval. Сдвиг label-ов не выглядит как «чистый выигрыш spans»: net −46 TP и +55 FN при росте FP₁. Это **не подтверждает** H1 (рост/плато за счёт merged-ячеек) на aggregate уровне — скорее умеренная регрессия. Причины на уровне метрик неразличимы: возможны confounds из подхода (multi-table OCR fix, mid-cut seams, re-OCR grid drift) и обычная LLM-вариативность; нужен error analysis по переходам TP→FN / FN→TP.
 
 HC/LC: `hc_accuracy` почти на уровне E006b (74.48% vs 74.73%), `lc_accuracy` ниже (64.89% vs 67.33%) — ухудшение сильнее на low-confidence слотах.
 
-**НСИ (первый eval).** Рост `accuracy` vs E005 (+3.45 pp) **нельзя** читать как успех HTML: доминирует паттерн «pred=null» из‑за `Connection error.` при extraction (рост TN + падение TP/рост FN). Метрики отражают сетевой сбой прогона, а не качество представления таблиц. Нужен повторный extraction при стабильном LLM и новый eval.
+**НСИ (чистый re-extract).** Headline почти совпал с E005: **61.51% vs 61.79% (−0.28 pp)**; TP/FN отличаются на ±1. Это **плато** относительно value-only ориентира (H6), без заметного HTML-выигрыша и без крупной регрессии. Первый загрязнённый eval (`79928720…`) из интерпретации исключён.
 
-**Статус интерпретации.** УКДИМ: primary aggregate-эффект HTML vs E006b — небольшая регрессия; causal claim «HTML spans помог/навредил» пока не обоснован. НСИ: измерение HTML-эффекта отложено до чистого re-extract. Дальше — error analysis на УКДИМ transitions и контроль mid-cut / multi-table; на НСИ — дождаться re-extract.
+**Статус интерпретации.** УКДИМ: небольшая регрессия vs E006b (−1.53 pp), H1 на aggregate не подтверждён. НСИ: нейтрально vs E005. HTML как primary win не выглядит; mid-cut / multi-table OCR fixes остаются полезными побочными артефактами прогона.
 
 ## 5. Error analysis
 
-Источник: `rows.jsonl` E007 vs E006b + текущие `context_rebuild/output` / `extraction/output` (HTML-прогон). В `rows.jsonl` 6010 строк при 4410 уникальных `(eos_id, attr_id)` — дубли раздувают MLflow `errors` (59 vs 30 уникальных слотов); ниже уникальные слоты, где важно, и row-level там, где совпадает с метриками `count`/`accuracy`.
+Источник: `rows.jsonl` E007 vs E006b (УКДИМ) и E007 vs E005 (НСИ) + текущие `context_rebuild/output` / `extraction/output` (HTML-прогон). УКДИМ: 6010 строк / 4410 уникальных `(eos_id, attr_id)` — дубли раздувают MLflow `errors` (59 vs 30 уникальных). НСИ: 2146 / 1922 уникальных (errors 38 vs 26). Ниже уникальные слоты, где важно, и row-level там, где совпадает с метриками `count`/`accuracy`.
 
 ### УКДИМ: рост `errors` — не шум, но и не весь −1.53 pp
 
@@ -151,16 +158,57 @@ E006b: 8 row-level / 8 уникальных, все `structured output parsing r
 
 **Уточнение к §4:** умеренная регрессия УКДИМ — **смесь** (1) HTML-связанных technical errors на толстых table-группах (~¼ row-level дельты), (2) точечных HTML-read/column-slip на бывших pipe-слотах (важны для H1, но net на этом срезе не отрицательный), (3) более широкого non-table churn (пустые pred / FP₁), который доминирует в −1.25 pp вне errors. Causal claim «HTML spans помог» по-прежнему не подтверждён; claim «регрессия = HTML испортил таблицы» тоже слишком груб.
 
-### НСИ (первый прогон) — не закончен
+### НСИ: рост `errors` — слабый и не тянет −0.28 pp вниз
 
-Первый eval загрязнён `Connection error.` (~1147 attrs) — HTML-эффект не разбираем, ждём чистый re-extract.
+E005: 34 row-level / **24** уникальных (`structured output parsing returned None` 22, `Error code: 500` 2). E007: 38 / **26**; пересечение с E005 **13** (часть старых ошибок осталась, плюс новый набор).
+
+| Тип (уникальные слоты) | N | Что происходит |
+| ---------------------- | - | -------------- |
+| `structured output parsing returned None` | 20 | кластеры на `2202460` / `2220650` / `2109335` → pred null |
+| `unit is required when value is set` | 3 | новое относительно E005: value без unit → validation fail |
+| `Error code: 500` | 3 | LLM 500 (не HTML-специфика) |
+
+**25/26** ошибочных слотов сидят в extraction-группах с **HTML-таблицами** в контексте (исключение — один 500 без `<table>`). Медиана размера этих failed-групп ~11.8k символов (vs ~8.2k по всем группам прогона); parse-группы ещё крупнее (~13.3k). Как на УКДИМ: parse/unit бьют **группой** на толстом HTML-контексте.
+
+Вклад в headline (row-level): из net **−6** к числителю `(TP+TN)` слоты с `extraction_error` в E007 дают **+5** (~**+0.23 pp**), non-error **−11** (~**−0.51 pp**). На уникальных: errors **+4**, non-error **−8**. Итого: рост errors на НСИ **не объясняет** −0.28 pp — наоборот, обнуление pred на error-слотах чаще снимает `FP₁` (`FP₁→TN` 4), чем роняет TP. Регрессия целиком в non-error churn. Загрязнённый run `79928720…` (VPN) в разбор не входит.
+
+### НСИ: где метрики из‑за errors, где нет
+
+На слотах E007-error переходы: `TN→TN` 16, `FN→FN` 5, `FP₁→TN` 4, `FP₂→FN` 1 — почти нет TP→FN. Это **технический срыв** (parse / unit / 500), не «хуже прочитали ячейку»; на accuracy он даже слегка плюсует за счёт FP₁→TN.
+
+Очищенный от errors срез (уникальные, оба run без `extraction_error`, n=1885) — основные смены label:
+
+| Было → стало | N |
+| ------------ | - |
+| TN → FP₁ | 61 |
+| FP₁ → TN | 55 |
+| FN → FP₂ | 23 |
+| FP₂ → FN | 21 |
+| FP₂ → TP | 11 |
+| TP → FN | 10 |
+| TP → FP₂ | 9 |
+| FN → TP | 7 |
+
+Net correctness на clean-срезе **−7**. Картина churn похожа на УКДИМ (крупный TN↔FP₁), но амплитуда мала относительно объёма; сырая таблица с errors здесь тоже смешивала бы технический обвал с качеством — для вывода про HTML использовать нельзя.
+
+### НСИ: перетекание меток и таблицы (те же проверки, что на УКДИМ)
+
+Эвристика «слот был табличным в E005»: в E005 `raw_quote` похож на pipe-строку (`| … |`). HTML в quote E007 редок (8 уникальных слотов с `<td>`/`<tr>`); модель чаще цитирует текст ячейки. Для регрессий TP→FN дополнительно: есть ли GT во **входном** HTML-контексте группы (`context_rebuild`).
+
+**Слоты с pipe-quote в E005** (24 уникальных clean): net correctness **+3** (не регрессия). Среди смен: FP₂→FN 2, FP₁→TN 2, FP₂→TP 1; **TP→FN = 0**. На явно «раньше из таблицы» срезе HTML **не объясняет** −0.28 pp — там небольшой плюс/перетасовка. Пример выигрыша: `(2211836, attr7738)` FP₂→TP, quote E007 — `<td>Сталь 20</td>` (ячейка прочитана).
+
+**Остальные non-error слоты** (без pipe в quote E005): net correctness **−10** — здесь весь минус. TP→FN (10): у всех pred пустой; у **7/10** GT всё ещё находится в контексте группы (exact/`comma`), у **8/10** в группе есть HTML-таблица. Это ближе к **промаху чтения / пустому pred при доставленном контексте**, чем к retrieval miss; однозначно на «pipe→HTML» не повесить — pipe-quote у этих TP→FN не было. TN→FP₁ остаётся основным churn вне табличной эвристики.
+
+HC/LC (row-level): `hc_accuracy` почти как E005 (72.74% vs 72.59%); `lc_accuracy` чуть ниже (47.57% vs 48.38%) — слабый LC-сдвиг, без аналога укдимовского −2.4 pp на LC.
+
+**Уточнение к §4:** плато НСИ (−0.28 pp) после тех же разрезов, что на УКДИМ, выглядит устойчивым: (1) HTML-связанные technical errors на толстых table-группах есть, но **не тянут** aggregate вниз (даже слегка плюсуют через FP₁→TN); (2) table/pipe-срез маленький и с net **+**; (3) крошечный минус — non-table churn (пустые pred / TN↔FP₁), сопоставимый с LLM-шумом на 2146 слотах. Causal claim «HTML помог НСИ» не подтверждён; claim «HTML испортил НСИ» тоже нет — решение «нейтрально vs E005» из §4 error analysis не меняет.
 
 ## 6. Conclusion
 
-На УКДИМ HTML-цепочка с `tabby` дала `accuracy` 68.79% против 70.32% у E006b (−1.53 pp) при том же eval-контракте. Ожидаемый рост за счёт spans на aggregate не проявился. Первый НСИ-eval формально выше E005, но дискредитирован массовыми `Connection error.` при extraction; HTML-эффект на НСИ не измерен.
+H1 как **мгновенный** рост `accuracy` за счёт spans **не подтвердился**: УКДИМ −1.53 pp vs E006b, НСИ −0.28 pp vs E005 (плато). Table/pipe-срезы на обоих датасетах не показывают net-регрессии от формата; основной минус УКДИМ — смесь oversized HTML-групп (parse/timeout ~¼ дельты) и non-table churn. При этом прогон показал, что HTML + mid-cut seams + multi-table OCR fix — **рабочая цепочка** на реальных толстых таблицах, а не только «другая сериализация».
+
+Ограничение эксперимента важно: budgets (`max_chunk_tokens` и смежные лимиты) **не перенастраивались** под HTML token inflation (это было вне scope). Гипотезы на следующий круг: (1) поднять chunk/merge budgets и/или сузить expansion, чтобы реже собирать 12–15k+ HTML-группы → меньше parse/timeout; (2) на новых НСИ с более сложными таблицами выигрыш spans проявится сильнее, чем на текущих ориентирах; (3) VLM→HTML как канонический table target может стыковаться с этой цепочкой чище, чем VLM→pipe. Отдельно: рост `errors` на УКДИМ (8→59) **коррелирует** с толстыми HTML-группами, но это ещё не доказанная причинность — часть сбоев может быть от LLM/infra (timeout, 500, schema `unit required`), другой grouping/context или недетерминизма прогона, а не от самого pipe→HTML. Разобрать errors точечно (какие группы, какие промпты/размеры, воспроизводится ли на pipe при том же контексте) нужно до сильного вывода «HTML раздул и сломал structured output». Итого: quality-win «здесь и сейчас» нет, но формат как **инфраструктурный задел** под сложные таблицы / VLM экспериментом не опровергнут.
 
 ## 7. Decision
 
-- **Не принимать** HTML как улучшение vs E006b на текущих УКДИМ-цифрах.
-- **Дожать НСИ:** дождаться re-extract без connection errors → новый value-only eval → обновить §§3–5.
-- **Если после чистого НСИ картина та же** — либо iterate (budget/seams/prompts, slice по merged cells), либо stop HTML-гипотезу как primary win и оставить mid-cut/OCR annotation fixes как отдельные улучшения.
+**Оставить HTML** как рабочий table format в extraction chain (не откатывать на pipe ради −1.5 pp), вместе с mid-cut seams и multi-table OCR fix. **Не считать** E007 доказательством quality-uplift — следующий шаг не «stop HTML», а: (1) точечный разбор `errors` на УКДИМ (не списывать автоматически на HTML), (2) подкрутка token/chunk budgets под HTML + re-eval при необходимости; параллельно держать HTML как целевой формат для VLM-таблиц.
