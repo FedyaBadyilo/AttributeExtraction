@@ -41,7 +41,7 @@ MODELS:
     seed: 42
     extra_body:
       chat_template_kwargs:
-        enable_thinking: true
+        enable_thinking: false
 
 EMBEDDINGS:
   base_embedder:
