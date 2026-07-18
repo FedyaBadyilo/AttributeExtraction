@@ -1,57 +1,37 @@
-# [название гипотезы]
+# Извлечение атрибутов из техдокументации
 
-## Гипотеза
-<!-- Краткое описание: что проверяем, зачем, в каких условиях -->
+Реестр позиций + PDF (ТУ, паспорта) → карточка атрибутов класса изделия (НСИ).
 
-## Решение (верхний уровень)
-<!-- Кратко: общий подход, основные компоненты, как гипотеза реализована в коде -->
+Пилот: Automation Rate **74,3%**, NPV @ high confidence **90%**. Подробности — в отчёте и [журналах](research/steps/README.md).
 
-## Структура репозитория
-
-- `infra/` — переиспользуемая инфраструктура (config, LLM, eval runner, файловые хелперы)
-- `research/` — код гипотезы: `datasets/`, `lab/`, `steps/<step_name>/`
-- `apps/` — приложения и демо (см. ниже и `apps/README.md`)
-- `config.yaml` — конфигурация (модели, ключи и т.п.)
-
-## Demo UI (`apps/demo-app`)
-
-Статический интерфейс извлечения атрибутов **без бэкенда**: prod-копирайт в UI, загрузка файлов недоступна, шаги пайплайна замокированы на клиенте. Данные — synthetic пакет `demo-motor` (`research/datasets/demo`); PDF подключены symlink’ом `apps/demo-app/pdf` → `research/datasets/demo/pdf`.
+## Demo
 
 ```bash
-cd apps/demo-app
-python3 -m http.server 4173
+cd apps/demo-app && python3 -m http.server 4173
 ```
 
-Открыть: <http://localhost:4173>
+Открыть [http://localhost:4173](http://localhost:4173) — UI без бэкенда, synthetic данные [`demo-motor`](research/datasets/demo).
 
-Для GitHub Pages пути относительные. Если деплоить только каталог `demo-app`, PDF нужно скопировать в артефакт (symlink наружу иначе не попадёт). После пересборки demo-пакета при смене GT синхронизируйте значения в `apps/demo-app/app.js` (`SEED`).
+## Где смотреть
 
-## Запуск по шагам
-<!-- Перечислите порядок и команды. Пример: -->
+| Что | Куда |
+| --- | --- |
+| Сюжет экспериментов и метрики | [`research/steps/README.md`](research/steps/README.md) |
+| Журналы retrieval / rerank / extraction | `research/steps/*/eval/experiments/history/` |
+| Demo-данные | [`research/datasets/demo`](research/datasets/demo) |
+| Приложения | [`apps/`](apps/) |
 
-1. **Предобработка данных** (если нужна): см. `research/datasets/build/README.md`
+Пайплайн: `ocr` → … → `retrieval` → `reranking` → `extraction` (полный список шагов — в том же README steps).
 
-2. **Шаг** `step_name`: см. `research/steps/step_name/README.md`
+## Репозиторий
 
-3. **Оценка шага** (eval): см. `infra/research_eval/README.md` — добавьте `eval/adapter.py` и `eval/run.py` в шаг, когда метрики будут нужны.
+- `research/steps/` — код и eval шагов
+- `research/datasets/demo/` — synthetic пакет
+- `apps/demo-app/` — статическая витрина UI
+- `infra/` — config, LLM, eval runner
 
-## Требования
+Запуск research-шагов: `pip install -r requirements.txt`, `.env.example` → `.env`, параметры в `config.yaml`. Детали — в README конкретного шага.
 
-- Python 3.x
-- Зависимости: `pip install -r requirements.txt`, `pip install -r requirements.research.txt`
-- Для OCR (шаг `research/steps/ocr`): GPU-зависимости `pip install -r requirements.gpu.txt` (опционально)
-- **Системные зависимости для OCR (WSL/Ubuntu):** dedoc вызывает `pdfinfo`/`pdftoppm` из **poppler-utils** и `java` для tabby-ридера. Без них шаг `ocr` падает с `PDFInfoNotInstalledError`. Установка:
+## Данные
 
-  ```bash
-  sudo apt-get update
-  sudo apt-get install -y poppler-utils openjdk-17-jre-headless
-  ```
-
-- Переменные окружения: скопировать `.env.example` → `.env`
-- Имена моделей и прочие параметры — в `config.yaml`; URL LLM/embeddings/Qdrant — в `.env`
-
-## Документация
-
-- **Новая гипотеза из шаблона** — [docs/common/new-hypothesis-from-template.md](docs/common/new-hypothesis-from-template.md) (создание репозитория на GitLab Community)
-- Описание шага — `research/steps/<step_name>/README.md`
-- Shared eval core — `infra/research_eval/README.md`
+В git только synthetic / обезличенные артефакты. Реальные PDF и реестры заказчика отсутствуют.
