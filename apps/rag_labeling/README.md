@@ -14,7 +14,8 @@ streamlit run apps/rag_labeling/app.py
 
 ## Конфиг и данные
 
-- **config.yaml**: `EMBEDDINGS.base_embedder`, `RETRIEVAL`, `QDRANT_URL`, `QDRANT_TIMEOUT`, `OCR`
+- **config.yaml**: `EMBEDDINGS.base_embedder`, `RETRIEVAL`, `QDRANT_TIMEOUT`, `OCR`
+- **`.env`**: `QDRANT_URL` (+ LLM/embeddings vars)
 - **Манифест:** `research/datasets/processed/examples_manifest.json`
 - **Ground truth:** `research/datasets/processed/ground_truth.jsonl`
 - **Атрибуты класса:** `research/datasets/processed/class_attribute_sets.json`

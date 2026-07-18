@@ -29,7 +29,7 @@ BM25-запрос — `embed_sparse_queries` из `vectorizing` (симметр�
 
 ## Конфигурация
 
-Top-level: `QDRANT_URL`, `QDRANT_TIMEOUT`, `QDRANT_COLLECTION_TEMPLATE`.
+Top-level: `QDRANT_URL` (`.env`), `QDRANT_TIMEOUT` / `QDRANT_COLLECTION_TEMPLATE` (`config.yaml`).
 
 Секция `RETRIEVAL`:
 

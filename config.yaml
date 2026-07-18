@@ -1,26 +1,20 @@
 MODELS:
   base_llm:
-    base_url: http://llm-sandbox-04.dev.dmz.cifrum.local:8081/v1
     model: Qwen/Qwen3.6-35B-A3B-FP8
-    openai_api_key: EMPTY
     temperature: 0.0
     max_tokens: 16000
     timeout: 1200
     max_retries: 2
     seed: 42
   grouping_llm:
-    base_url: http://llm-sandbox-03.dev.dmz.cifrum.local:8081/v1
     model: Qwen/Qwen3.6-27B-FP8
-    openai_api_key: EMPTY
     temperature: 0.0
     timeout: 1200
     max_retries: 2
     max_tokens: 16000
     seed: 42
   rerank_llm:
-    base_url: http://llm-sandbox-04.dev.dmz.cifrum.local:8081/v1
     model: Qwen/Qwen3.6-35B-A3B-FP8
-    openai_api_key: EMPTY
     temperature: 0.0
     max_tokens: 8000
     timeout: 1200
@@ -30,11 +24,8 @@ MODELS:
       chat_template_kwargs:
         enable_thinking: false
   # Lab-only VLM document-parsing bench; do not reuse for extraction/rerank.
-  # E010: adopt temperature 0.7 (anti-loop / non-greedy; Qwen non-thinking default).
   vlm_bench_35b:
-    base_url: http://llm-sandbox-04.dev.dmz.cifrum.local:8081/v1
     model: Qwen/Qwen3.6-35B-A3B-FP8
-    openai_api_key: EMPTY
     temperature: 0.7
     max_tokens: 16000
     timeout: 1200
@@ -46,9 +37,7 @@ MODELS:
 
 EMBEDDINGS:
   base_embedder:
-    openai_api_base: http://llm-sandbox01.dev.dmz.cifrum.local:8080/v1
     model: deepvk/USER-bge-m3
-    openai_api_key: EMPTY
     timeout: 1200
     max_retries: 3
     check_embedding_ctx_length: false
@@ -66,16 +55,15 @@ OCR:
   # Enable GPU for dedoc's PyTorch (column/orientation) and XGBoost (structure classifiers).
   # Requires a visible CUDA device (torch.cuda.is_available()) and nvidia-smi for XGBoost.
   # Falls back to CPU when false.
-  on_gpu: true
+  on_gpu: false
 
 CHUNKING:
   max_chunk_tokens: 512
   min_chunk_tokens: 128
   embedder_model_key: base_embedder
 
-QDRANT_URL: http://10.9.4.41:6333
 QDRANT_TIMEOUT: 1200
-QDRANT_COLLECTION_TEMPLATE: "NSI-AttributeExtraction-{eos_id}"
+QDRANT_COLLECTION_TEMPLATE: "AttributeExtraction-{eos_id}"
 QDRANT_PREFER_GRPC: true
 
 VECTORIZING:

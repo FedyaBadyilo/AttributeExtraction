@@ -30,7 +30,7 @@
 
 ## Конфигурация
 
-Top-level: `QDRANT_URL`, `QDRANT_TIMEOUT`, `QDRANT_COLLECTION_TEMPLATE`.
+Top-level: `QDRANT_URL` (`.env`), `QDRANT_TIMEOUT` / `QDRANT_COLLECTION_TEMPLATE` (`config.yaml`).
 
 Секция `MERGE`:
 

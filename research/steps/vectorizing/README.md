@@ -44,8 +44,8 @@ Point id — глобальный порядковый индекс `0…N-1` в
 
 Top-level:
 
-- `QDRANT_URL`, `QDRANT_TIMEOUT`
-- `QDRANT_COLLECTION_TEMPLATE` — например `УКИДИМ-AttributeExtraction-{eos_id}`
+- `QDRANT_URL` (`.env`), `QDRANT_TIMEOUT` (`config.yaml`)
+- `QDRANT_COLLECTION_TEMPLATE` — например `AttributeExtraction-{eos_id}`
 
 Секция `VECTORIZING`:
 

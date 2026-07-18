@@ -34,7 +34,8 @@
   sudo apt-get install -y poppler-utils openjdk-17-jre-headless
   ```
 
-- Переменные окружения: скопировать `.env.example` в `.env` и заполнить
+- Переменные окружения: скопировать `.env.example` → `.env`
+- Имена моделей и прочие параметры — в `config.yaml`; URL LLM/embeddings/Qdrant — в `.env`
 
 ## Документация
 
