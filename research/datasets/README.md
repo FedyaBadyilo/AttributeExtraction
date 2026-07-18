@@ -4,6 +4,7 @@
 
 | Путь | Назначение |
 | --- | --- |
+| `demo/` | Synthetic demo-пакет (`demo-motor`) для smoke / mock / app seed — [`demo/README.md`](demo/README.md) |
 | `build/` | Сборка processed из Excel-реестра PDF + PostgreSQL (нужны `DB_*`) |
 | `ocr_benchmark/` | Контракт OCR-бенчмарка: `manifest.json`, reference markdown, fixtures |
 | `processed/` | Processed JSON/JSONL для debug-прогонов шагов (локально; каталог может быть пустым без своего пакета) |
