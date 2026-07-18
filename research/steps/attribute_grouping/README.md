@@ -41,10 +41,10 @@
 
 ```json
 {
-  "18010107": {
+  "demo-valve": {
     "groups": [
-      {"attr_ids": ["attr1620", "attr1621"]},
-      {"attr_ids": ["attr1622"]}
+      {"attr_ids": ["attr_dn", "attr_pn"]},
+      {"attr_ids": ["attr_body_material"]}
     ]
   }
 }

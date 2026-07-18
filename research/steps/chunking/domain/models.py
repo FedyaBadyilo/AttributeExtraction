@@ -104,6 +104,6 @@ class Chunk(BaseModel):
 class ChunkedDocument(BaseModel):
     """Root output of ``chunk_document`` (one artifact per PDF)."""
 
-    eos_id: int = Field(description="Идентификатор ЕОС НСИ из examples_manifest.json")
-    pdf_filename: str = Field(description="Имя PDF-файла из examples_manifest.json")
+    eos_id: int = Field(description="Идентификатор карточки изделия")
+    pdf_filename: str = Field(description="Имя PDF-файла")
     chunks: list[Chunk] = Field(default_factory=list, description="Chunks in document order")

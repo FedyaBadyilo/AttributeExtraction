@@ -18,11 +18,11 @@ streamlit run apps/rag_labeling/app.py
 - **Манифест:** `research/datasets/processed/examples_manifest.json`
 - **Ground truth:** `research/datasets/processed/ground_truth.jsonl`
 - **Атрибуты класса:** `research/datasets/processed/class_attribute_sets.json`
-- **PDF:** `data.local/input_data_raw/18010107/` (`RAW_PDF_DIR` в `research/datasets/access.py`)
+- **PDF:** `data.local/input_data/pdf/` (`RAW_PDF_DIR` в `research/datasets/access.py`)
 - **Метки:** diskcache в `apps/rag_labeling/.cache/rag_labels`
 - **Экспорт:** `research/datasets/processed/rag_labels/{eos_id}.json`
 
-Шаблон Qdrant-коллекции для разметки: `NSI-RAG-Labeling-{eos_id}` (задаётся в `pipeline.py`).
+Шаблон Qdrant-коллекции для разметки: `RAG-Labeling-{eos_id}` (задаётся в `pipeline.py`).
 
 ## Логика
 

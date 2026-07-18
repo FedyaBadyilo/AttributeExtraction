@@ -8,7 +8,7 @@ from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
-# Demo/research processed artifacts (synthetic pack lands in demo/ via JMLC-05).
+# Demo/research processed artifacts for step debug runs.
 PROCESSED_DIR = Path(__file__).resolve().parent / "processed"
 EXAMPLES_MANIFEST_FILENAME = "examples_manifest.json"
 CLASS_ATTRIBUTE_SETS_FILENAME = "class_attribute_sets.json"

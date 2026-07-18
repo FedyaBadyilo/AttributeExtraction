@@ -16,7 +16,7 @@ from research.steps.vectorizing.domain import index_chunks
 from apps.rag_labeling.config_paths import RAG_PIPELINE_CACHE_DIR, get_source_files_for_eos
 
 _INDEXED_FILE = RAG_PIPELINE_CACHE_DIR / "indexed.json"
-QDRANT_COLLECTION_TEMPLATE_RAG = "NSI-RAG-Labeling-{eos_id}"
+QDRANT_COLLECTION_TEMPLATE_RAG = "RAG-Labeling-{eos_id}"
 
 
 def _load_indexed() -> set[int]:
