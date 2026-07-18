@@ -4,23 +4,23 @@
 
 ## Репозиторий-шаблон
 
-Проект: `ailab/hypopattern`
+Подставьте URL своего template-репозитория (`TEMPLATE_URL`).
 
-| Способ | URL                                                   |
-| ------ | ----------------------------------------------------- |
-| SSH    | `git@git.cifrum-digital.ru:ailab/hypopattern.git`     |
-| HTTPS  | `https://git.cifrum-digital.ru/ailab/hypopattern.git` |
-
+| Способ | URL |
+| ------ | --- |
+| SSH    | `git@<GIT_HOST>:<GROUP>/hypothesis-template.git` |
+| HTTPS  | `https://<GIT_HOST>/<GROUP>/hypothesis-template.git` |
 
 ## Что понадобится
 
-- Доступ на **чтение** к `ailab/hypopattern`
+- Доступ на **чтение** к шаблону
 - Права на **запись** в группу, куда создаёте гипотезу
-- Локально: `git`, SSH или HTTPS к `git.cifrum-digital.ru`
+- Локально: `git`, SSH или HTTPS к своему Git-хосту
 
 Замените в командах только:
 
-- `HYPOTHESIS_URL` — URL **нового** проекта (например `git@git.cifrum-digital.ru:ailab/my-hypothesis.git`)
+- `TEMPLATE_URL` — URL шаблона
+- `HYPOTHESIS_URL` — URL **нового** проекта
 - `my-hypothesis` — имя локальной папки
 
 ## 1. Пустой проект в GitLab
@@ -35,20 +35,14 @@
 ## 2. Клонировать шаблон и отвязать от него
 
 ```bash
-git clone --depth 1 git@git.cifrum-digital.ru:ailab/hypopattern.git my-hypothesis
+git clone --depth 1 TEMPLATE_URL my-hypothesis
 cd my-hypothesis
 
 rm -rf .git
 git init
 git branch -M main
 git add -A
-git commit -m "Initial commit from HyppoPattern template"
-```
-
-Через HTTPS:
-
-```bash
-git clone --depth 1 https://git.cifrum-digital.ru/ailab/hypopattern.git my-hypothesis
+git commit -m "Initial commit from hypothesis template"
 ```
 
 `--depth 1` — только последний снимок файлов, без истории шаблона.
@@ -60,19 +54,12 @@ git remote add origin HYPOTHESIS_URL
 git push -u origin main
 ```
 
-Пример, если гипотеза — `ailab/my-hypothesis`:
-
-```bash
-git remote add origin git@git.cifrum-digital.ru:ailab/my-hypothesis.git
-git push -u origin main
-```
-
-После push в GitLab появятся файлы и ветка `main`. Шаблон `ailab/hypopattern` на сервере не меняется.
+После push в GitLab появятся файлы и ветка `main`. Шаблон на сервере не меняется.
 
 ## 4. Настройка после создания
 
-| Действие                          | Зачем                                 |
-| --------------------------------- | ------------------------------------- |
-| Обновить `README.md`              | Название и описание гипотезы          |
-| `.env.example` → `.env`           | Ключи и секреты (`.env` не коммитить) |
-| При необходимости — `config.yaml` | Модели и пути под задачу              |
+| Действие | Зачем |
+| --- | --- |
+| Обновить `README.md` | Название и описание гипотезы |
+| `.env.example` → `.env` | Ключи и URL (`.env` не коммитить) |
+| При необходимости — `config.yaml` | Модели и параметры под задачу |

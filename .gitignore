@@ -29,7 +29,7 @@ __pycache__/
 *.swo
 *~
 
-# Testing (template repo — add tests locally, do not commit)
+# Testing
 .pytest_cache/
 .coverage
 htmlcov/
@@ -37,11 +37,6 @@ htmlcov/
 
 # Local config overrides
 src/config/local.yaml
-
-# Data (optional - uncomment if needed)
-# data/
-# *.db
-# *.sqlite
 
 # Logs
 *.log
