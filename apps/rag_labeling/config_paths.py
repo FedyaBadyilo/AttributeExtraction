@@ -12,6 +12,8 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from research.datasets.access import (  # noqa: E402
+    EXAMPLES_MANIFEST_FILENAME,
+    PROCESSED_DIR,
     RAG_LABELS_DIR,
     load_class_attribute_sets,
     load_examples_manifest,
@@ -30,6 +32,10 @@ def _to_class_attribute(raw: dict) -> ClassAttribute:
 
 
 def _manifest_entries() -> list[SourceFile]:
+    """Load manifest when present; empty list if processed pack is not installed yet."""
+    path = PROCESSED_DIR / EXAMPLES_MANIFEST_FILENAME
+    if not path.is_file():
+        return []
     return [SourceFile.model_validate(e) for e in load_examples_manifest()]
 
 
