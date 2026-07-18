@@ -10,8 +10,21 @@
 
 - `infra/` — переиспользуемая инфраструктура (config, LLM, eval runner, файловые хелперы)
 - `research/` — код гипотезы: `datasets/`, `lab/`, `steps/<step_name>/`
-- `apps/` — приложения и демо (когда появятся)
+- `apps/` — приложения и демо (см. ниже и `apps/README.md`)
 - `config.yaml` — конфигурация (модели, ключи и т.п.)
+
+## Demo UI (`apps/demo-app`)
+
+Статический интерфейс извлечения атрибутов **без бэкенда**: prod-копирайт в UI, загрузка файлов недоступна, шаги пайплайна замокированы на клиенте. Данные — synthetic пакет `demo-motor` (`research/datasets/demo`); PDF подключены symlink’ом `apps/demo-app/pdf` → `research/datasets/demo/pdf`.
+
+```bash
+cd apps/demo-app
+python3 -m http.server 4173
+```
+
+Открыть: <http://localhost:4173>
+
+Для GitHub Pages пути относительные. Если деплоить только каталог `demo-app`, PDF нужно скопировать в артефакт (symlink наружу иначе не попадёт). После пересборки demo-пакета при смене GT синхронизируйте значения в `apps/demo-app/app.js` (`SEED`).
 
 ## Запуск по шагам
 <!-- Перечислите порядок и команды. Пример: -->

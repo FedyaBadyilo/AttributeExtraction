@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Извлечение атрибутов</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand__mark" aria-hidden="true"></div>
+          <div>
+            <div class="brand__title">Извлечение атрибутов</div>
+            <div class="brand__subtitle">Техдокументация · НСИ</div>
+          </div>
+        </div>
+        <nav class="nav">
+          <button type="button" class="nav__item is-active" id="nav-tasks">
+            <span class="nav__icon" aria-hidden="true">☰</span>
+            Задачи
+          </button>
+        </nav>
+        <div class="sidebar__footer">
+          <p>Карточки изделий из ТУ и паспортов</p>
+        </div>
+      </aside>
+
+      <main class="app-main" id="app-main"></main>
+    </div>
+
+    <div class="toast" id="toast" hidden role="status" aria-live="polite"></div>
+    <script src="./app.js"></script>
+  </body>
+</html>
