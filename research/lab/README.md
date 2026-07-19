@@ -10,7 +10,8 @@
 | Ноутбук | О чём |
 | --- | --- |
 | [`eda_docs.ipynb`](./eda_docs.ipynb) | Состав пилотных пакетов, реестр/комплекты, текстовый слой |
-| `eda_attrs.ipynb` | *(в планах)* справочники атрибутов и разреженность эталона |
+| [`eda_attrs.ipynb`](./eda_attrs.ipynb) | Справочники атрибутов, единицы, разреженность эталона |
+| [`eda_units.ipynb`](./eda_units.ipynb) | Справочник единиц DMF и стыковка с `code_unit` |
 
 Локальные данные: `NSI_DATA_ROOT` → каталог `data.local` с `input_data_ukidim` и
 `input_data_handmade` (по умолчанию — соседний research-репозиторий).
