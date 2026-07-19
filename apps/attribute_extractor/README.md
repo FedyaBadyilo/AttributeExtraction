@@ -57,6 +57,16 @@ With compose up:
 ```bash
 # needs openpyxl in a local venv
 python scripts/smoke_api_ui.py
+# or: pytest -m integration
 ```
 
-Covers task CRUD, registry/PDF upload, validate, process error-path, mocked result download, and the same flow via `http://localhost:5173/api`.
+Covers task CRUD, registry/PDF upload, validate, process start, mocked result download, and the same flow via `http://localhost:5173/api`.
+
+## Unit tests (optional, local)
+
+```bash
+pip install -r backend/requirements-dev.txt pydantic pandas openpyxl
+PYTHONPATH="$(pwd):$(pwd)/../.." pytest -m "not integration"
+```
+
+GitLab CI (root [`.gitlab-ci.yml`](../../.gitlab-ci.yml)) only rebuilds Compose images — same as local `docker compose build`.
