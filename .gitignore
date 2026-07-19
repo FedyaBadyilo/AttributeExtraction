@@ -66,3 +66,5 @@ apps/attribute_extractor/frontend/dist/
 apps/attribute_extractor/.venv/
 
 mlruns/
+
+apps/attribute_extractor/frontend/tsconfig.tsbuildinfo
