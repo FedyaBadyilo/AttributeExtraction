@@ -59,4 +59,10 @@ data.local/
 # RAG labeling app caches (labels diskcache + on-demand pipeline artifacts)
 apps/rag_labeling/.cache/
 
+# Attribute extractor runtime (SQLite + task workspaces)
+apps/attribute_extractor/backend/.cache/
+apps/attribute_extractor/frontend/node_modules/
+apps/attribute_extractor/frontend/dist/
+apps/attribute_extractor/.venv/
+
 mlruns/

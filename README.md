@@ -7,10 +7,12 @@
 ## Demo
 
 ```bash
-cd apps/demo-app && python3 -m http.server 4173
+cd apps/attribute_extractor && docker compose up --build
 ```
 
-Открыть [http://localhost:4173](http://localhost:4173) — UI без бэкенда, synthetic данные [`demo-motor`](research/datasets/demo).
+UI: [http://localhost:5173](http://localhost:5173) · API: [http://localhost:8000/docs](http://localhost:8000/docs)
+
+Статический mock без бэка: `cd apps/demo-app && python3 -m http.server 4173`.
 
 ## Где смотреть
 
@@ -19,6 +21,7 @@ cd apps/demo-app && python3 -m http.server 4173
 | Сюжет экспериментов и метрики | [`research/steps/README.md`](research/steps/README.md) |
 | Журналы retrieval / rerank / extraction | `research/steps/*/eval/experiments/history/` |
 | Demo-данные | [`research/datasets/demo`](research/datasets/demo) |
+| MVP приложение (API + UI) | [`apps/attribute_extractor`](apps/attribute_extractor) |
 | Приложения | [`apps/`](apps/) |
 
 Пайплайн: `ocr` → … → `retrieval` → `reranking` → `extraction` (полный список шагов — в том же README steps).
@@ -27,6 +30,7 @@ cd apps/demo-app && python3 -m http.server 4173
 
 - `research/steps/` — код и eval шагов
 - `research/datasets/demo/` — synthetic пакет
+- `apps/attribute_extractor/` — MVP UI + API (`docker compose up`)
 - `apps/demo-app/` — статическая витрина UI
 - `infra/` — config, LLM, eval runner
 
