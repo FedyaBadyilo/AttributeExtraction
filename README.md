@@ -1,44 +1,97 @@
 # Извлечение атрибутов из техдокументации
 
-Реестр позиций + PDF (ТУ, паспорта) → карточка атрибутов класса изделия (НСИ).
+LLM-пайплайн: по списку позиций и PDF техдокументов извлекает значения атрибутов изделия (мощность, напряжение, степень защиты и т.п.) и отдаёт карточку с оценкой уверенности для проверки экспертом.
 
-Пилот: Automation Rate **74,3%**, NPV @ high confidence **90%**. Подробности — в отчёте и [журналах](research/steps/README.md).
+![Пайплайн: документы → индекс → LLM → карточка атрибутов](docs/assets/pipeline-overview.jpg)
 
-## Demo
+## Результаты пилота
 
-**Рабочее приложение** (API + UI + пайплайн):
+
+| Метрика               | Значение  | Цель  |
+| --------------------- | --------- | ----- |
+| Automation Rate       | **74,3%** | ≥ 55% |
+| NPV @ high confidence | **90,0%** | ≥ 90% |
+| Net Effect            | **0,37**  | ≥ 0,2 |
+
+
+Сюжет экспериментов, разбивка по классам изделий и журналы решений — в `[research/steps/README.md](research/steps/README.md)`.
+
+## Быстрый просмотр
+
+Статический UI на synthetic-данных — без Docker, LLM и ключей:
+
+```bash
+cd apps/demo-app && python3 -m http.server 4173
+```
+
+Открыть [http://localhost:4173](http://localhost:4173).
+
+Seed: `[research/datasets/demo](research/datasets/demo)` (класс `demo-motor`, 4 позиции, в т.ч. multi-PDF и скан).
+
+## Подход
+
+Документ-центричный пайплайн с поэтапной оценкой гипотез:
+
+```text
+ocr → markdown → chunking → vectorizing → retrieval
+  → merge → attribute_grouping → reranking
+  → context_grouping → context_rebuild → extraction
+```
+
+Ключевые решения зафиксированы в журналах `history/H00x` (retrieval → rerank → extraction). Полный список шагов и метрики — в `[research/steps/README.md](research/steps/README.md)`.
+
+## Навигация
+
+
+| Что смотреть                            | Куда                                                   |
+| --------------------------------------- | ------------------------------------------------------ |
+| Сюжет экспериментов и метрики           | `[research/steps/README.md](research/steps/README.md)` |
+| Журналы retrieval / rerank / extraction | `research/steps/*/eval/experiments/history/`           |
+| EDA (состав данных, атрибуты, единицы)  | `[research/lab/](research/lab/)`                       |
+| Synthetic demo-пакет                    | `[research/datasets/demo](research/datasets/demo)`     |
+| UI-mock (без бэкенда)                   | `[apps/demo-app](apps/demo-app)`                       |
+| Рабочее MVP (API + UI + пайплайн)       | `[apps/attribute_extractor](apps/attribute_extractor)` |
+
+
+
+
+## Структура репозитория
+
+```text
+research/
+  steps/          # код и eval шагов пайплайна
+  datasets/demo/  # synthetic вход для demo
+  lab/            # EDA-ноутбуки
+apps/
+  demo-app/              # статический storyboard
+  attribute_extractor/   # FastAPI + React + Compose
+infra/                   # config, LLM-клиенты, eval runner
+```
+
+
+
+## Рабочее MVP (опционально)
+
+Полный цикл upload → validate → process → export:
 
 ```bash
 cd apps/attribute_extractor && docker compose up --build
 ```
 
-UI: [http://localhost:5173](http://localhost:5173) · API: [http://localhost:8000/docs](http://localhost:8000/docs)
+- UI: [http://localhost:5173](http://localhost:5173)
+- API / Swagger: [http://localhost:8000/docs](http://localhost:8000/docs)
 
-**Статический mock** (без бэкенда, storyboard на synthetic): `cd apps/demo-app && python3 -m http.server 4173`.
+По умолчанию образ поднимает API/UI. Для живого `/process` (OCR → … → extraction) нужна пересборка с `INSTALL_PIPELINE=1` и ключи LLM в `.env` (см. `[.env.example](.env.example)` и `[apps/attribute_extractor/README.md](apps/attribute_extractor/README.md)`).
 
-## Где смотреть
-
-| Что | Куда |
-| --- | --- |
-| Сюжет экспериментов и метрики | [`research/steps/README.md`](research/steps/README.md) |
-| Журналы retrieval / rerank / extraction | `research/steps/*/eval/experiments/history/` |
-| Demo-данные | [`research/datasets/demo`](research/datasets/demo) |
-| MVP приложение (API + UI) | [`apps/attribute_extractor`](apps/attribute_extractor) |
-| Статический UI-mock | [`apps/demo-app`](apps/demo-app) |
-| Приложения | [`apps/`](apps/) |
-
-Пайплайн: `ocr` → … → `retrieval` → `reranking` → `extraction` (полный список шагов — в том же README steps).
-
-## Репозиторий
-
-- `research/steps/` — код и eval шагов
-- `research/datasets/demo/` — synthetic пакет
-- `apps/attribute_extractor/` — MVP UI + API (`docker compose up`)
-- `apps/demo-app/` — статический UI-mock без бэкенда
-- `infra/` — config, LLM, eval runner
-
-Запуск research-шагов: `pip install -r requirements.txt`, `.env.example` → `.env`, параметры в `config.yaml`. Детали — в README конкретного шага.
+Research-шаги локально: `pip install -r requirements.txt`, `.env.example` → `.env`, параметры в `config.yaml`; детали — в README конкретного шага.
 
 ## Данные
 
-В git только synthetic / обезличенные артефакты. Реальные PDF и реестры заказчика отсутствуют.
+В git только **synthetic / обезличенные** артефакты. Реальные PDF и реестры заказчика в репозитории отсутствуют.
+
+## Ограничения
+
+- UI-mock показывает сценарий пилота на synthetic; это не live-инференс.
+- Compose без `INSTALL_PIPELINE` и LLM-ключей не прогоняет полный пайплайн.
+- Сканы / VLM — расширение за рамками пилота; в demo есть позиция-скан как входной кейс.
+
